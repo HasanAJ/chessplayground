@@ -194,32 +194,37 @@ test("Inaccuracy reviews keep the grade and position score without analysis deta
 });
 
 test("consequence previews stay with the explanation and preserve the tactical position", async (t) => {
-  for (const [name, fen, bestMove, line] of [
-    ["capture", "4k3/8/8/8/8/2b5/1R6/6K1 w - - 0 1", "b2b3", ["g1h1", "c3b2"]],
+  for (const [name, fen, bestLine, line] of [
+    [
+      "capture",
+      "4k3/p7/8/8/8/2b5/1R4P1/6K1 w - - 0 1",
+      ["b2c2", "c3d4"],
+      ["g1h1", "c3b2"],
+    ],
     [
       "defended capture",
       "4k3/8/8/8/8/2b5/1R6/1R4K1 w - - 0 1",
-      "b2b3",
+      ["b2b3"],
       ["g1h1", "c3b2"],
     ],
-    ["fork", "4k3/8/8/8/3n4/8/7P/R3K3 w - - 0 1", "e1f1", ["h2h3", "d4c2"]],
+    ["fork", "4k3/8/8/8/3n4/8/7P/R3K3 w - - 0 1", ["e1f1"], ["h2h3", "d4c2"]],
     [
       "later capture",
       "r3q1k1/p1R5/2p5/2P2Q2/4P3/8/Pb6/2K5 w - - 0 11",
-      "c1d2",
+      ["c1d2"],
       ["c1b2", "e8b8", "b2c1", "b8c7"],
     ],
     [
       "checkmate",
       "rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2",
-      "g2g3",
+      ["g2g3"],
       ["g2g4", "d8h4"],
     ],
   ] as const) {
     await t.test(name, async (t) => {
       const { root, dom } = createTestRoot(t);
       const best = candidatesFor(fen, [
-        { rank: 1, depth: 20, cp: 300, pv: [bestMove] },
+        { rank: 1, depth: 20, cp: 300, pv: [...bestLine] },
       ])[0];
       const played = candidatesFor(fen, [
         { rank: 2, depth: 20, cp: -300, pv: [...line] },
@@ -266,6 +271,11 @@ test("consequence previews stay with the explanation and preserve the tactical p
         bestLink.getAttribute("aria-label"),
         `Best move: ${moveDescription(best.move)}`,
       );
+      if (name === "capture")
+        assert.equal(
+          document.querySelector(".feedback-best-reason")?.textContent,
+          "Your rook is safe on c2 and now attacks their bishop on c3.",
+        );
 
       await act(() =>
         button.dispatchEvent(
@@ -313,9 +323,15 @@ test("consequence previews stay with the explanation and preserve the tactical p
       );
       assert.equal(preview.inspection?.candidate, best);
       assert.equal(preview.previewGame!.fen(), best.move.after);
-      assert.deepEqual(preview.inspection?.focus?.arrows, [
-        { from: best.move.from, to: best.move.to },
-      ]);
+      assert.deepEqual(
+        preview.inspection?.focus?.arrows,
+        name === "capture"
+          ? [
+              { from: "b2", to: "c2" },
+              { from: "c2", to: "c3" },
+            ]
+          : [{ from: best.move.from, to: best.move.to }],
+      );
       await act(() =>
         bestLink.dispatchEvent(
           new dom.window.MouseEvent("mouseout", { bubbles: true }),
@@ -368,6 +384,10 @@ test("better-move previews name and show the alternative for both explained and 
       await act(() => root.render(createElement(Harness)));
       const document = dom.window.document;
       const alternative = document.querySelector(".feedback-alternative")!;
+      assert.equal(
+        alternative.querySelector(".feedback-best-reason")?.textContent,
+        best.explanation || undefined,
+      );
       const button = alternative.querySelector<HTMLButtonElement>("button")!;
       assert.equal(
         button.getAttribute("aria-label"),

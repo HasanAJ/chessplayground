@@ -48,6 +48,20 @@ test("both king moves explain the goal and defensive job without listing the rou
   }
 });
 
+test("added defense on the recommended move is explained as immediate", () => {
+  const result = candidate(
+    "r1bqrbk1/pp3pp1/2n4p/2pnp3/8/PP1PP1PP/1BQN1PB1/RN1R2K1 b - - 0 15",
+    ["c8e6", "b1c3", "d5c3"],
+  );
+  assert.equal(result.title, "Defend your knight");
+  assert.match(result.explanation, /bishop now defends your knight on d5/);
+  assert.doesNotMatch(result.explanation, /head toward/);
+  assert.deepEqual(result.explanationFocus?.arrows, [
+    { from: "e6", to: "d5" },
+    { from: "d8", to: "d5" },
+  ]);
+});
+
 test("a quiet plan supplies spoiler-free hints only when the line reaches its goal", () => {
   const result = candidate(fen, kingRoutes[1]);
   for (const language of Object.keys(languages) as Language[]) {
@@ -151,10 +165,10 @@ test("the same continuation logic explains knight, bishop, rook, queen, and pawn
       target: "rook on f5",
     },
     {
-      fen: "7k/r7/8/8/8/8/8/2B4K w - - 0 1",
-      pv: ["c1d2", "h8g8", "d2e3"],
+      fen: "7k/8/8/4r3/8/8/8/2B4K w - - 0 1",
+      pv: ["c1d2", "h8g8", "d2c3"],
       piece: "bishop",
-      target: "rook on a7",
+      target: "rook on e5",
     },
     {
       fen: "7k/8/6q1/8/8/8/8/R6K w - - 0 1",
@@ -164,7 +178,7 @@ test("the same continuation logic explains knight, bishop, rook, queen, and pawn
     },
     {
       fen: "7k/7r/8/8/8/8/8/K2Q4 w - - 0 1",
-      pv: ["d1e2", "h8g8", "e2h5"],
+      pv: ["d1e2", "h8g8", "e2e4"],
       piece: "queen",
       target: "rook on h7",
     },
@@ -201,14 +215,14 @@ test("maneuvers can add defense to a rook, not just a pawn", () => {
 });
 
 test("quiet preparations explain later captures, checks, and promotions without promising them", () => {
-  const capture = candidate("7k/r7/8/8/8/8/8/R6K w - - 0 1", [
-    "a1a2",
-    "h8g8",
-    "a2a7",
+  const capture = candidate("7k/8/1p6/8/8/8/P7/K7 w - - 0 1", [
+    "a2a4",
+    "b6b5",
+    "a4b5",
   ]);
   assert.equal(capture.title, "Prepare a capture");
   assert.doesNotMatch(capture.explanation, /→|possible continuation/);
-  assert.match(capture.explanation, /rook takes their rook on a7/);
+  assert.match(capture.explanation, /pawn takes their pawn on b5/);
   const check = candidate("7k/8/8/8/8/8/8/R6K w - - 0 1", [
     "a1a2",
     "h8g8",
@@ -229,6 +243,17 @@ test("quiet preparations explain later captures, checks, and promotions without 
   assert.equal(hints.length, 2);
   assert.match(hints[0].text, /closer to promotion/);
   assert.doesNotMatch(hints.map((hint) => hint.text).join(" "), /a7|a8|queen/);
+});
+
+test("a detour is not presented as preparation for an already available idea", () => {
+  for (const [position, pv] of [
+    ["7k/r7/8/8/8/8/8/R6K w - - 0 1", ["a1a2", "h8g8", "a2a7"]],
+    ["8/7k/4p3/8/8/1K6/8/R7 w - - 0 1", ["a1a2", "e6e5", "a2a7"]],
+    ["7k/r7/8/8/8/8/8/2B4K w - - 0 1", ["c1d2", "h8g8", "d2e3"]],
+    ["1b5k/8/8/4P3/8/8/8/R6K w - - 0 1", ["a1a2", "h8g8", "a2a5"]],
+  ] as const) {
+    assert.equal(candidate(position, [...pv]).plan, undefined, pv.join(" "));
+  }
 });
 
 test("a suggested move does not inherit a later attack by a different piece", () => {

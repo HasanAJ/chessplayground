@@ -41,6 +41,90 @@ test("feedback does not call a defended capture a free piece or guaranteed loss"
   assert.doesNotMatch(result.text, /no defender|wins|loses|free/);
 });
 
+test("the recommendation shows how to save the attacked rook and counterattack", () => {
+  const fen = "4k3/p7/8/8/8/2b5/1R4P1/6K1 w - - 0 1";
+  const [best, played] = candidatesFor(fen, [
+    { rank: 1, depth: 16, cp: 431, pv: ["b2c2", "c3d4", "g1f1"] },
+    { rank: 2, depth: 16, cp: -757, pv: ["g1h1", "c3b2", "h1g1"] },
+  ]);
+  const result = reviewMove(played.move, best, undefined, false, played);
+  assert.equal(
+    result.text,
+    "Your rook on b2 has no defender. Their bishop can take it.",
+  );
+  assert.equal(
+    result.bestReason,
+    "Your rook is safe on c2 and now attacks their bishop on c3.",
+  );
+  assert.deepEqual(result.bestReasonFocus?.arrows, [
+    { from: "b2", to: "c2" },
+    { from: "c2", to: "c3" },
+  ]);
+
+  const [closeBest, closePlayed] = candidatesFor(fen, [
+    { rank: 1, depth: 16, cp: 33, pv: ["b2b1", "c3d4"] },
+    { rank: 2, depth: 16, cp: -8, pv: ["g1h1", "c3b2"] },
+  ]);
+  const closeResult = reviewMove(
+    closePlayed.move,
+    closeBest,
+    undefined,
+    false,
+    closePlayed,
+  );
+  assert.equal(closeResult.label, "Good move");
+  assert.equal(
+    closeResult.bestReason,
+    "Your rook on b1 is safe from capture on the next move.",
+  );
+});
+
+test("the same capture becomes an even exchange when the recommendation adds a defender", () => {
+  const [best, played] = candidatesFor("4k3/p7/8/8/8/8/1Rr5/R5K1 w - - 0 1", [
+    { rank: 1, depth: 20, cp: 300, pv: ["a1a2", "c2b2", "a2b2"] },
+    { rank: 2, depth: 20, cp: -300, pv: ["g1h1", "c2b2", "a1b1"] },
+  ]);
+  for (const language of ["en", "de", "es", "fr", "it"] as const) {
+    const t = translator(language);
+    const result = reviewMove(played.move, best, undefined, false, played, t);
+    if (language === "en")
+      assert.equal(
+        result.bestReason,
+        "If their rook on c2 takes your rook on b2, your rook on a2 can take it back.",
+      );
+    assert.match(result.bestReason!, /c2.*b2.*a2/);
+    assert.doesNotMatch(result.bestReason!, /a1|Raa2|Rxb2|\{\d+\}/);
+    assert.deepEqual(result.bestReasonFocus?.arrows, [
+      { from: "a1", to: "a2" },
+      { from: "a2", to: "b2" },
+    ]);
+  }
+});
+
+test("a losing capture comparison requires a settled loss and an improved line", () => {
+  for (const [fen, bestLine, playedLine] of [
+    [
+      "4k3/p7/8/8/8/2b5/1B6/1R4K1 w - - 0 1",
+      ["b2a3", "c3d4"],
+      ["g1h1", "c3b2", "b1b2"],
+    ],
+    [
+      "4k3/p7/8/8/8/2b5/1R4P1/6K1 w - - 0 1",
+      ["g2g3", "c3b2"],
+      ["g1h1", "c3b2"],
+    ],
+  ] as const) {
+    const [best, played] = candidatesFor(fen, [
+      { rank: 1, depth: 20, cp: 100, pv: [...bestLine] },
+      { rank: 2, depth: 20, cp: -300, pv: [...playedLine] },
+    ]);
+    assert.equal(best.continuation.length, bestLine.length);
+    assert.equal(played.continuation.length, playedLine.length);
+    const result = reviewMove(played.move, best, undefined, false, played);
+    assert.equal(result.bestReasonFocus, undefined);
+  }
+});
+
 test("a fork lesson highlights both attacked pieces in the position after the reply", () => {
   const result = review("4k3/8/8/8/3n4/8/7P/R3K3 w - - 0 1", "e1f1", [
     "h2h3",
@@ -112,7 +196,7 @@ test("the h3 lesson explains the discovered attack and follows the bishop exchan
   );
   assert.match(
     result.bestReason!,
-    /queen to e2, avoiding the attack after Nd5/,
+    /queen stays clear of the attack if their knight moves from f6 to d5/,
   );
   const walkthrough = result.lesson!.walkthrough!;
   assert.deepEqual(walkthrough.steps[1].focus!.arrows, [
@@ -309,7 +393,8 @@ test("tactical annotations, outcomes, and alternative reasons translate with the
       result.text,
       reviewMove(played.move, best, undefined, false, played).text,
     );
-    assert.match(result.bestReason!, /e2.*Nd5/);
+    assert.match(result.bestReason!, /f6.*d5/);
+    assert.doesNotMatch(result.bestReason!, /f3|e2|Nd5|\{\d+\}/);
     assert.equal(
       result.lesson!.walkthrough!.outcome,
       t("coach.lesson.material.equal"),

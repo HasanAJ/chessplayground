@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer } from "react";
 import { Chess } from "chess.js";
 import type { Candidate } from "../../domain/coach/candidatePresentation.ts";
 import type { BoardFocus } from "../../domain/coach/boardFocus.ts";
+import { planShownAt } from "../../domain/coach/continuationPlans.ts";
 import type { LessonWalkthrough } from "../../domain/coach/lessonWalkthrough.ts";
 
 export type MovePreview = {
@@ -64,10 +65,19 @@ export function useBoardPreview(key: string, enabled: boolean) {
   const inspectMove: InspectMove = useCallback(
     (candidate, ply, input, focus, walkthrough) => {
       if (!candidate.continuation[ply - 1]) return;
+      const planFocus = walkthrough
+        ? undefined
+        : planShownAt(candidate.plan, ply)?.focus;
       dispatch({
         type: "inspect",
         input,
-        inspection: { key, candidate, ply, focus, walkthrough },
+        inspection: {
+          key,
+          candidate,
+          ply,
+          focus: focus ?? planFocus,
+          walkthrough,
+        },
       });
     },
     [key],

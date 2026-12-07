@@ -264,9 +264,13 @@ export default {
   "coach.lesson.material.incomplete":
     "La vista previa termina aquí. Puede haber más capturas después.",
   "coach.lesson.best.avoidsAttack":
-    "Tu pieza ({0}) se mueve a {1}, evitando el ataque tras {2}.",
-  "coach.lesson.best.position":
-    "El ordenador prefiere la posición después de esta jugada.",
+    "Tu {0} queda a salvo del ataque si la pieza rival ({1}) va de {2} a {3}.",
+  "coach.lesson.compare.safe":
+    "Tu {0} queda a salvo en {1} durante la siguiente jugada.",
+  "coach.lesson.compare.counterattack":
+    "Tu {0} queda a salvo en {1} y ahora ataca la pieza rival ({2}) en {3}.",
+  "coach.lesson.compare.recapture":
+    "Si la pieza rival ({0}) en {1} captura tu {2} en {3}, tu {4} en {5} puede recapturar.",
   "coach.piece.yoursOnSquare": "tu {0} en {1}",
   "common.join.and": " y ",
   "coach.review.error.needsAnalysis":
@@ -329,7 +333,6 @@ export default {
   "coach.explanation.escapeCheck.text": "Sales del jaque{0}.{1}",
   "coach.explanation.escapeCheck.capture": " al capturar su {0} en {1}",
   "coach.explanation.escapeCheck.block": " bloqueando el ataque con tu {0}",
-  "coach.explanation.escapeCheck.kingMove": " moviendo tu rey a {0}",
   "coach.explanation.escapeCheck.focus": "Ver cómo sales del jaque",
   "coach.explanation.captureCheck.title": "Captura con jaque",
   "coach.explanation.captureCheck.text":
@@ -362,10 +365,6 @@ export default {
   "coach.explanation.openFile.text":
     "La columna {0} está abierta: no hay peones en ella.",
   "coach.explanation.openFile.focus": "Ver la columna abierta",
-  "coach.explanation.rook.title": "Mueve tu torre a {0}",
-  "coach.explanation.rook.focus": "Ver la jugada de tu torre",
-  "coach.explanation.king.title": "Mueve tu rey a {0}",
-  "coach.explanation.king.focus": "Ver la jugada de tu rey",
   "coach.explanation.plan.defend.title": "Prepara la defensa: {0}",
   "coach.explanation.plan.defend.text":
     "Tu {0} puede dirigirse a {1} para ayudar a defender tu {2} en {3}.",
@@ -387,11 +386,7 @@ export default {
   "coach.explanation.blockade.focus": "Ver el peón bloqueado",
   "coach.explanation.plan.attack.text":
     "Tu {0} puede dirigirse a {1} para atacar su {2} en {3}.",
-  "coach.explanation.pawn.title": "Avanza tu peón a {0}",
-  "coach.explanation.pawn.focus": "Ver el avance de tu peón",
-  "coach.explanation.nearCenter.title": "Mejora una pieza cerca del centro",
-  "coach.explanation.nearCenter.focus": "Ver la jugada cerca del centro",
-  "coach.explanation.reposition.title": "Mueve tu {0} a {1}",
+  "coach.explanation.centerControl.title": "Controla casillas centrales",
   "coach.explanation.reposition.focus": "Ver la jugada de tu {0}",
   "coach.reply.checkmate": "Su {0} puede ir a {1}{2} y dar jaque mate.",
   "coach.reply.castle": "Pueden enrocar {0}{1}.",
@@ -407,6 +402,7 @@ export default {
   "coach.warning.undefended":
     "Tu {0} en {1} está bajo ataque y no tiene defensor.",
   "coach.continuation.replyHeading": "Posible respuesta del rival",
+  "coach.continuation.planStep": "El plan en acción",
   "coach.continuation.label": "Una forma de continuar la partida",
   "coach.continuation.previewMove": "Vista previa de la jugada {0}: {1}, {2}",
   "engine.error.noLegalCandidates":

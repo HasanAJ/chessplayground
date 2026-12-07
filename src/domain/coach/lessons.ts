@@ -8,6 +8,7 @@ import {
   type Candidate,
 } from "./candidatePresentation.ts";
 import { boardFocus, type BoardFocus } from "./boardFocus.ts";
+import { compareCapture } from "./materialTactics.ts";
 import { tacticalThreats } from "./tacticalThreats.ts";
 import {
   lessonWalkthrough,
@@ -123,10 +124,50 @@ export function betterMoveReason(
         return t(
           "coach.lesson.best.avoidsAttack",
           t(pieceNameKeys[best.move.piece]),
-          best.move.to,
-          response.san,
+          t(pieceNameKeys[reply.piece]),
+          reply.from,
+          reply.to,
         );
     }
   }
-  return explainCandidate(best, t).text || t("coach.lesson.best.position");
+  return explainCandidate(best, t).text;
+}
+
+export function compareMove(best: Candidate, played: Candidate, t: Translator) {
+  const comparison = compareCapture(best, played);
+  if (!comparison) return undefined;
+  const { move } = best;
+  const { square, piece, capture, recapture, counterattack } = comparison;
+  const arrows: BoardFocus["arrows"] = [{ from: move.from, to: move.to }];
+  const squares = [square];
+  let reason: string;
+  if (counterattack) {
+    arrows.push({ from: square, to: counterattack.square });
+    reason = t(
+      "coach.lesson.compare.counterattack",
+      t(pieceNameKeys[piece]),
+      square,
+      t(pieceNameKeys[counterattack.piece]),
+      counterattack.square,
+    );
+  } else if (recapture) {
+    squares.push(recapture.from);
+    if (recapture.to === square)
+      arrows.push({ from: recapture.from, to: square });
+    reason = t(
+      "coach.lesson.compare.recapture",
+      t(pieceNameKeys[capture.piece]),
+      capture.from,
+      t(pieceNameKeys[piece]),
+      capturedSquare(capture),
+      t(pieceNameKeys[recapture.piece]),
+      recapture.from,
+    );
+  } else {
+    reason = t("coach.lesson.compare.safe", t(pieceNameKeys[piece]), square);
+  }
+  return {
+    text: reason,
+    focus: boardFocus(t("coach.grade.best"), arrows, squares),
+  };
 }

@@ -26,6 +26,10 @@
   line-height: 1.5;
   font-weight: 600;
 }
+.board-preview-controls .preview-plan-detail {
+  color: var(--muted);
+  font-weight: 400;
+}
 .board-preview-actions .icon-button {
   width: 44px;
   height: 44px;

@@ -29,9 +29,12 @@ export function MoveReviewDetails({ review, ...inspection }: Props) {
   const incoming = consequence?.candidate.continuation[1];
   const best = review.best,
     label = t("coach.feedback.bestMove", moveDescription(best.move, t));
+  const comparisonFocus = review.bestReasonFocus;
   const focus = useMemo(
-    () => boardFocus(label, [{ from: best.move.from, to: best.move.to }]),
-    [label, best.move.from, best.move.to],
+    () =>
+      comparisonFocus ??
+      boardFocus(label, [{ from: best.move.from, to: best.move.to }]),
+    [comparisonFocus, label, best.move.from, best.move.to],
   );
   return (
     <>
@@ -111,7 +114,10 @@ export function MoveReviewDetails({ review, ...inspection }: Props) {
           </ExplanationLink>
           {review.bestReason && (
             <p className="feedback-best-reason">
-              <SquareText text={review.bestReason} move={incoming} />
+              <SquareText
+                text={review.bestReason}
+                move={comparisonFocus ? undefined : incoming}
+              />
             </p>
           )}
         </div>

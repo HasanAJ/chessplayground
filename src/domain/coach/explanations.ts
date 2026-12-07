@@ -27,20 +27,6 @@ type MoveExplanation = Explanation & {
   focus: BoardFocus;
 };
 const center: Square[] = ["d4", "e4", "d5", "e5"];
-const nearCenter: Square[] = [
-  "c3",
-  "d3",
-  "e3",
-  "f3",
-  "c4",
-  "f4",
-  "c5",
-  "f5",
-  "c6",
-  "d6",
-  "e6",
-  "f6",
-];
 function explanation(
   title: string,
   text: string,
@@ -183,7 +169,7 @@ function explainBoardChanges(
           capturedSquare(move),
         )
       : move.piece === "k"
-        ? t("coach.explanation.escapeCheck.kingMove", move.to)
+        ? ""
         : t("coach.explanation.escapeCheck.block", piece);
     const ownKing = after
       .board()
@@ -462,57 +448,33 @@ function activity(
       travel,
       [openedBishop.square],
     );
-  if (move.piece === "r") {
-    const open = !Object.entries(positionOf(board)).some(
-      ([square, piece]) => square[0] === move.to[0] && piece?.type === "p",
-    );
-    return open && move.from[0] !== move.to[0]
-      ? explanation(
-          t("coach.explanation.openFile.title"),
-          t("coach.explanation.openFile.text", move.to[0]),
-          t("coach.explanation.openFile.focus"),
-          [],
-          Array.from(
-            { length: 8 },
-            (_, index) => `${move.to[0]}${index + 1}` as Square,
-          ),
-        )
-      : explanation(
-          t("coach.explanation.rook.title", move.to),
-          "",
-          t("coach.explanation.rook.focus"),
-          travel,
-        );
-  }
-  if (move.piece === "k")
-    return explanation(
-      t("coach.explanation.king.title", move.to),
-      "",
-      t("coach.explanation.king.focus"),
-      travel,
-    );
   if (
-    move.piece === "p" &&
-    (Number(move.to[1]) - Number(move.from[1])) *
-      (move.color === "w" ? 1 : -1) >
-      0
+    move.piece === "r" &&
+    move.from[0] !== move.to[0] &&
+    !Object.entries(positionOf(board)).some(
+      ([square, piece]) => square[0] === move.to[0] && piece?.type === "p",
+    )
   )
     return explanation(
-      t("coach.explanation.pawn.title", move.to),
-      "",
-      t("coach.explanation.pawn.focus"),
-      travel,
+      t("coach.explanation.openFile.title"),
+      t("coach.explanation.openFile.text", move.to[0]),
+      t("coach.explanation.openFile.focus"),
+      [],
+      Array.from(
+        { length: 8 },
+        (_, index) => `${move.to[0]}${index + 1}` as Square,
+      ),
     );
-  if ([...center, ...nearCenter].includes(move.to))
+  if (controlled.length)
     return explanation(
-      t("coach.explanation.nearCenter.title"),
+      t("coach.explanation.centerControl.title"),
       control,
-      t("coach.explanation.nearCenter.focus"),
+      t("coach.explanation.reposition.focus", piece),
       controlArrows,
       [move.from, move.to],
     );
   return explanation(
-    t("coach.explanation.reposition.title", piece, move.to),
+    "",
     "",
     t("coach.explanation.reposition.focus", piece),
     travel,

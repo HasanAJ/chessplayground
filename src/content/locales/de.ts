@@ -265,9 +265,13 @@ export default {
   "coach.lesson.material.incomplete":
     "Die Vorschau endet hier. Weitere Schlagzüge können folgen.",
   "coach.lesson.best.avoidsAttack":
-    "Deine Figur ({0}) zieht nach {1} und vermeidet den Angriff nach {2}.",
-  "coach.lesson.best.position":
-    "Der Computer bevorzugt die Stellung nach diesem Zug.",
+    "Deine Figur ({0}) entgeht dem Angriff, falls die gegnerische Figur ({1}) von {2} nach {3} zieht.",
+  "coach.lesson.compare.safe":
+    "Deine Figur ({0}) steht auf {1} für den nächsten Zug sicher.",
+  "coach.lesson.compare.counterattack":
+    "Deine Figur ({0}) steht sicher auf {1} und greift jetzt die gegnerische Figur ({2}) auf {3} an.",
+  "coach.lesson.compare.recapture":
+    "Schlägt die gegnerische Figur ({0}) von {1} aus deine Figur ({2}) auf {3}, kann deine Figur ({4}) auf {5} zurückschlagen.",
   "coach.piece.yoursOnSquare": "deine Figur ({0}) auf {1}",
   "common.join.and": " und ",
   "coach.review.error.needsAnalysis":
@@ -342,7 +346,6 @@ export default {
     ", indem du die gegnerische Figur ({0}) auf {1} schlägst",
   "coach.explanation.escapeCheck.block":
     " durch Blockieren des Angriffs mit deiner Figur ({0})",
-  "coach.explanation.escapeCheck.kingMove": " durch einen Königszug nach {0}",
   "coach.explanation.escapeCheck.focus": "Abwehr des Schachs ansehen",
   "coach.explanation.captureCheck.title": "Mit Schach schlagen",
   "coach.explanation.captureCheck.text":
@@ -378,10 +381,6 @@ export default {
   "coach.explanation.openFile.text":
     "Die {0}-Linie ist offen: In dieser Spalte stehen keine Bauern.",
   "coach.explanation.openFile.focus": "Offene Linie ansehen",
-  "coach.explanation.rook.title": "Ziehe deinen Turm nach {0}",
-  "coach.explanation.rook.focus": "Turmzug ansehen",
-  "coach.explanation.king.title": "Ziehe deinen König nach {0}",
-  "coach.explanation.king.focus": "Königszug ansehen",
   "coach.explanation.plan.defend.title": "Verteidigung vorbereiten: {0}",
   "coach.explanation.plan.defend.text":
     "Deine Figur ({0}) kann nach {1} gelangen, um die Figur auf {3} ({2}) zu decken.",
@@ -403,12 +402,7 @@ export default {
   "coach.explanation.blockade.focus": "Den blockierten Bauern ansehen",
   "coach.explanation.plan.attack.text":
     "Deine Figur ({0}) kann {1} erreichen, um die gegnerische Figur auf {3} ({2}) anzugreifen.",
-  "coach.explanation.pawn.title": "Ziehe deinen Bauern nach {0}",
-  "coach.explanation.pawn.focus": "Bauernvorstoß ansehen",
-  "coach.explanation.nearCenter.title":
-    "Eine Figur nahe dem Zentrum verbessern",
-  "coach.explanation.nearCenter.focus": "Zug nahe dem Zentrum ansehen",
-  "coach.explanation.reposition.title": "Ziehe deine Figur ({0}) nach {1}",
+  "coach.explanation.centerControl.title": "Kontrolliere Zentrumsfelder",
   "coach.explanation.reposition.focus": "Zug deiner Figur ({0}) ansehen",
   "coach.reply.checkmate":
     "Die gegnerische Figur ({0}) kann nach {1} ziehen{2} und mattsetzen.",
@@ -428,6 +422,7 @@ export default {
   "coach.warning.undefended":
     "Deine Figur ({0}) auf {1} ist angegriffen und ungedeckt.",
   "coach.continuation.replyHeading": "Mögliche Antwort des Gegners",
+  "coach.continuation.planStep": "Hier greift der Plan",
   "coach.continuation.label": "So könnte die Partie weitergehen",
   "coach.continuation.previewMove": "Zug {0} ansehen: {1}, {2}",
   "engine.error.noLegalCandidates":

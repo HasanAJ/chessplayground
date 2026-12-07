@@ -527,6 +527,55 @@ test("mobile preview controls navigate without changing the game and reveal an o
   assert.equal(view.game.history.length, 0);
 });
 
+test("exploration marks and shows the position that demonstrates a plan", async (t) => {
+  const fen = "2k4r/2r2p2/4p3/3nP3/1p1P2p1/1K4B1/1PPR3P/2R5 b - - 0 1";
+  const view = await renderWorkspace(t, fen, [
+    {
+      rank: 1,
+      depth: 23,
+      cp: -50,
+      pv: ["c8d7", "c1g1", "d7c6", "g3e1", "c6b5"],
+    },
+  ]);
+  const { document, board, boardPanel } = view;
+  const button = (selector: string) => {
+    const element = document.querySelector<HTMLButtonElement>(selector);
+    assert.ok(element, selector);
+    return element;
+  };
+  await act(() => button(".strategy-card .plan-preview").click());
+  const step = button(".continuation-moves .plan-step");
+  assert.match(step.getAttribute("aria-label") ?? "", /The plan in action.*5/);
+  assert.equal(view.preview.inspection?.ply, 1);
+  assert.equal(boardPanel.querySelector(".preview-plan-detail"), null);
+
+  const assertPlan = () => {
+    assert.equal(view.preview.inspection?.ply, 5);
+    assert.equal(step.getAttribute("aria-pressed"), "true");
+    assert.deepEqual(view.preview.inspection?.focus?.arrows, [
+      { from: "b5", to: "b4" },
+      { from: "d5", to: "b4" },
+    ]);
+    assert.ok(
+      board.querySelector('[data-square="b5"] img[src="/pieces/bK.svg"]'),
+    );
+    assert.equal(
+      boardPanel.querySelector(".preview-plan-detail")?.textContent,
+      "Your king now defends your pawn on b4.",
+    );
+    assert.equal(view.game.fen, fen);
+  };
+
+  await act(() => step.click());
+  assertPlan();
+  await act(() => button('[aria-label="Previous preview move"]').click());
+  assert.equal(view.preview.inspection?.ply, 4);
+  assert.equal(view.preview.inspection?.focus, undefined);
+  assert.equal(boardPanel.querySelector(".preview-plan-detail"), null);
+  await act(() => button('[aria-label="Next preview move"]').click());
+  assertPlan();
+});
+
 test("position editing preserves the game until a suggested move is played", async (t) => {
   const view = await renderWorkspace(t);
   const { document, boardPanel } = view;
@@ -647,36 +696,40 @@ test("ready analysis keeps refresh secondary and alternatives visible; collapsin
   assert.equal(alternatives.querySelectorAll(".candidate-toggle").length, 1);
 });
 
-test("quiet pawn suggestions show concrete strategy tags and keep action tags as a fallback", async (t) => {
+test("strategy tags describe a concrete reason when the card already names the move", async (t) => {
   const game = new Chess();
   game.move("e4");
   const view = await renderWorkspace(t, game.fen(), [
-    { rank: 1, depth: 18, cp: -32, pv: ["e7e6"] },
-    { rank: 2, depth: 18, cp: -33, pv: ["e7e5"] },
+    { rank: 1, depth: 18, cp: -32, pv: ["a7a6"] },
+    { rank: 2, depth: 18, cp: -33, pv: ["e7e6"] },
     { rank: 3, depth: 18, cp: -35, pv: ["c7c5"] },
-    { rank: 4, depth: 18, cp: -41, pv: ["c7c6"] },
-    { rank: 5, depth: 18, cp: -43, pv: ["d7d6"] },
+    { rank: 4, depth: 18, cp: -41, pv: ["h7h6"] },
   ]);
+  const { document } = view;
   assert.equal(
-    view.document.querySelector(".strategy-card .move-strategy-tag")!
-      .textContent,
-    "Open a diagonal for your bishop",
+    document.querySelector(".best-move-heading")?.textContent,
+    "Pawn from a7 to a6",
   );
-  assert.match(
-    view.document.querySelector(".strategy-card > p")!.textContent!,
-    /opens a diagonal for your bishop on f8/,
+  assert.equal(
+    document.querySelector(".strategy-card .move-strategy-tag"),
+    null,
   );
+  assert.equal(document.querySelector(".strategy-card > p"), null);
   assert.deepEqual(
     Array.from(
-      view.document.querySelectorAll(".candidate-card .move-strategy-tag"),
-      (tag) => tag.textContent,
+      document.querySelectorAll(".candidate-card"),
+      (card) => card.querySelector(".move-strategy-tag")?.textContent,
     ),
-    [
-      "Block their pawn’s advance",
-      "Advance your pawn to c5",
-      "Advance your pawn to c6",
-      "Open a diagonal for your bishop",
-    ],
+    ["Open a diagonal for your bishop", "Control center squares", undefined],
+  );
+  await act(() =>
+    document
+      .querySelectorAll<HTMLButtonElement>(".candidate-toggle")[1]
+      .click(),
+  );
+  assert.match(
+    document.querySelector(".candidate-body .move-explanation")!.textContent!,
+    /attacks d4, helping you control the center/,
   );
 });
 

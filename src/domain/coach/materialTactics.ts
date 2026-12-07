@@ -1,6 +1,7 @@
 import { Chess, type Color, type Move, type Square } from "chess.js";
 import { materialGain } from "../chess/material.ts";
 import { capturedSquare } from "../chess/moves.ts";
+import type { CandidateAnalysis } from "./candidates.ts";
 import { movedOrigins, newThreatArrows } from "./tacticalThreats.ts";
 
 /** Best material return from capturing on a square, allowing counter-recaptures. */
@@ -37,6 +38,84 @@ export function settledMaterialGain(moves: readonly Move[], side: Color) {
   const board = new Chess(last.after);
   const reply = exchangeGain(board, last.to, new Map());
   return gain + reply * (board.turn() === side ? 1 : -1);
+}
+
+export function compareCapture(
+  best: CandidateAnalysis,
+  played: CandidateAnalysis,
+) {
+  const { move, continuation } = played;
+  const response = continuation[1];
+  if (
+    !response?.captured ||
+    played.mate !== undefined ||
+    best.mate !== undefined ||
+    played.materialLoss === undefined ||
+    best.materialLoss === undefined ||
+    new Chess(continuation.at(-1)!.after).isGameOver() ||
+    new Chess(best.continuation.at(-1)!.after).isGameOver()
+  )
+    return undefined;
+
+  const side = move.color;
+  const loss = settledMaterialGain(continuation, side);
+  if (
+    loss >= 0 ||
+    settledMaterialGain(best.continuation, side) <= loss ||
+    settledMaterialGain([move, response], side) >= 0
+  )
+    return undefined;
+
+  // Follow the same piece back to the shared position, even if it moved.
+  const captured = capturedSquare(response);
+  const origin = movedOrigins(move).get(captured) ?? captured;
+  const square =
+    [...movedOrigins(best.move)].find(([, from]) => from === origin)?.[0] ??
+    origin;
+  const beforeReply = new Chess(best.move.after);
+  const target = beforeReply.get(square);
+  if (target?.color !== side || target.type !== response.captured)
+    return undefined;
+
+  const captures = beforeReply
+    .moves({ verbose: true })
+    .filter(
+      (capture) => capture.captured && capturedSquare(capture) === square,
+    );
+  if (!captures.length) {
+    const attacksBack = newThreatArrows(best.move).some(
+      ({ from, to }) => from === square && to === response.from,
+    );
+    return {
+      square,
+      piece: target.type,
+      counterattack: attacksBack
+        ? { square: response.from, piece: response.piece }
+        : undefined,
+    };
+  }
+
+  const capture = captures.find(
+    (capture) =>
+      capture.lan === response.lan && capture.piece === response.piece,
+  );
+  if (
+    !capture ||
+    captures.some((option) => settledMaterialGain([option], side) < 0)
+  )
+    return undefined;
+
+  const recapture = new Chess(capture.after)
+    .moves({ verbose: true })
+    .find(
+      (reply) =>
+        reply.captured &&
+        capturedSquare(reply) === capture.to &&
+        settledMaterialGain([capture, reply], side) >= 0,
+    );
+  return recapture
+    ? { square, piece: target.type, capture, recapture }
+    : undefined;
 }
 
 function exchangeEnd(moves: readonly Move[], start: number) {

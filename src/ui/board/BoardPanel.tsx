@@ -15,6 +15,7 @@ import {
 import { useTranslation } from "../../i18n/LanguageProvider.tsx";
 import { opposite, setupFen, withTurn } from "../../domain/chess/position.ts";
 import type { PositionEvaluation } from "../../domain/chess/evaluation.ts";
+import type { BoardImageSource } from "../../infrastructure/screenshot/recognizeBoard.ts";
 import type { GameController } from "../game/useGameController.ts";
 import type { ComputerSettings } from "../computer/useComputerSettings.ts";
 import type { Recommendations } from "../coach/useRecommendations.ts";
@@ -71,7 +72,6 @@ type Props = {
   onRandomPosition: () => void;
   onShowHistory: (ply: number) => void;
 };
-type BoardImageSource = "screenshot" | "camera";
 type BoardImageImport = { key: string; source: BoardImageSource } & (
   { state: "reading"; image: Blob } | { state: "unreadable" | "unavailable" }
 );
@@ -283,11 +283,13 @@ export function BoardPanel(props: Props) {
     }
     if (currentImport.state !== "reading") return;
     const { key, source, image } = currentImport;
-    let cancelled = false;
+    const request = new AbortController();
     void import("../../infrastructure/screenshot/recognizeBoard.ts")
-      .then(({ recognizePlayableBoard }) => recognizePlayableBoard(image))
+      .then(({ recognizePlayableBoard }) =>
+        recognizePlayableBoard(image, source, request.signal),
+      )
       .then((result) => {
-        if (cancelled) return;
+        if (request.signal.aborted) return;
         if (result?.state !== "ready") {
           setImageImport({ key, source, state: result?.state ?? "unreadable" });
           return;
@@ -297,11 +299,10 @@ export function BoardPanel(props: Props) {
         setImageImport(null);
       })
       .catch(() => {
-        if (!cancelled) setImageImport({ key, source, state: "unavailable" });
+        if (!request.signal.aborted)
+          setImageImport({ key, source, state: "unavailable" });
       });
-    return () => {
-      cancelled = true;
-    };
+    return () => request.abort();
   }, [currentImport, imageImport, loadPosition, setFlipped]);
   const top: Color = board.flipped ? "w" : "b",
     bottom: Color = board.flipped ? "b" : "w";

@@ -116,16 +116,23 @@ test("a discovered checking capture attributes check to the rook", () => {
   assert.match(candidate.explanation, /rook on e1 gives check/);
 });
 
-test("quiet moves name the destination without inventing a strategic reason", () => {
-  for (const [fen, uci, destination] of [
-    ["4k3/8/8/8/8/P7/8/R3K3 w - - 0 1", "a1a2", "a2"],
-    ["4k3/8/8/8/8/8/8/R3K3 w - - 0 1", "e1d1", "d1"],
-    ["rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "a2a3", "a3"],
+test("quiet moves with no verified reason omit the explanation and action tag", () => {
+  for (const [fen, uci] of [
+    ["4k3/8/8/8/8/P7/8/R3K3 w - - 0 1", "a1a2"],
+    ["4k3/8/8/8/8/8/8/R3K3 w - - 0 1", "e1d1"],
+    ["rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "a2a3"],
   ]) {
     const candidate = candidatesFor(fen, [
       { rank: 1, depth: 15, cp: 0, pv: [uci] },
     ])[0];
-    assert.ok(candidate.title.includes(destination));
+    assert.equal(candidate.title, "");
     assert.equal(candidate.explanation, "");
   }
+});
+
+test("a king move out of check explains the effect without repeating the destination", () => {
+  const [candidate] = candidatesFor("k3r3/8/8/8/8/8/8/4K3 w - - 0 1", [
+    { rank: 1, depth: 15, cp: 0, pv: ["e1f1"] },
+  ]);
+  assert.equal(candidate.explanation, "You escape check.");
 });

@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useTranslation } from "../../i18n/LanguageProvider.tsx";
 import { moveDescription } from "../../domain/chess/moves.ts";
+import { planShownAt } from "../../domain/coach/continuationPlans.ts";
 import type { BoardPreview } from "./useBoardPreview.ts";
 import { SquareText } from "./SquareHighlight.tsx";
 import { CaptureWalkthroughControls } from "./CaptureWalkthroughControls.tsx";
@@ -11,6 +12,7 @@ export function BoardPreviewControls({ preview }: { preview: BoardPreview }) {
   if (pinned.walkthrough)
     return <CaptureWalkthroughControls preview={preview} />;
   const total = pinned.candidate.continuation.length;
+  const plan = planShownAt(pinned.candidate.plan, pinned.ply);
   const controls = [
     {
       ply: pinned.ply - 1,
@@ -51,6 +53,11 @@ export function BoardPreviewControls({ preview }: { preview: BoardPreview }) {
           )}
         />
       </p>
+      {plan && (
+        <p className="preview-plan-detail">
+          <SquareText text={plan.detail} />
+        </p>
+      )}
       <div className="board-preview-actions">
         {controls.map(({ ply, disabled, label, Icon }) => (
           <button

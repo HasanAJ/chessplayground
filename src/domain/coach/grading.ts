@@ -4,7 +4,13 @@ import type { PositionEvaluation } from "../chess/evaluation.ts";
 import { presentCandidate, type Candidate } from "./candidatePresentation.ts";
 import { explainMove } from "./explanations.ts";
 import { describeReply } from "./replyDescription.ts";
-import { betterMoveReason, lessonFor, type ReviewLesson } from "./lessons.ts";
+import type { BoardFocus } from "./boardFocus.ts";
+import {
+  betterMoveReason,
+  compareMove,
+  lessonFor,
+  type ReviewLesson,
+} from "./lessons.ts";
 import {
   moveQuality,
   outlook,
@@ -20,6 +26,7 @@ export type MoveReview = {
   label: MoveGrade;
   text: string;
   bestReason?: string;
+  bestReasonFocus?: BoardFocus;
   lesson?: ReviewLesson;
   played?: Candidate;
   drawn: boolean;
@@ -136,6 +143,10 @@ export function reviewMove(
     played?.continuation ?? [move, ...(reply?.continuation ?? [])],
   );
   const good = positive.has(quality.label);
+  const comparison =
+    outcome.kind === "ongoing" && move.lan !== best.move.lan && played
+      ? compareMove(best, played, t)
+      : undefined;
   const lesson: ReviewLesson | undefined =
     !isDraw && !good
       ? quality.opportunity
@@ -169,9 +180,11 @@ export function reviewMove(
       t,
     ),
     bestReason:
-      !good && move.lan !== best.move.lan
+      comparison?.text ??
+      (!good && move.lan !== best.move.lan
         ? betterMoveReason(best, played?.continuation[1] ?? reply?.move, t)
-        : undefined,
+        : undefined),
+    bestReasonFocus: comparison?.focus,
   };
 }
 export function localizeReview(review: MoveReview, t: Translator): MoveReview {

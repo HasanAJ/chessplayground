@@ -33,7 +33,9 @@ function Alternative({
     t("coach.alternatives.description", description),
     candidate.title,
     `${t("coach.position.evaluation")}: ${candidate.score}`,
-  ].join(", ");
+  ]
+    .filter(Boolean)
+    .join(", ");
   return (
     <article
       className={`candidate-card ${open ? "expanded" : ""}`}
@@ -63,9 +65,11 @@ function Alternative({
             <span className="candidate-title">
               <SquareText text={description} focusable={false} />
             </span>
-            <span className="move-strategy-tag">
-              <SquareText text={candidate.title} focusable={false} />
-            </span>
+            {candidate.title && (
+              <span className="move-strategy-tag">
+                <SquareText text={candidate.title} focusable={false} />
+              </span>
+            )}
           </div>
           <span
             className="candidate-score"

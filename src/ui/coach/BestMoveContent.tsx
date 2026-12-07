@@ -35,9 +35,11 @@ export function BestMoveContent({
         </span>
         <div className="suggested-move-copy">
           <BestMoveHeading candidate={recommendation} />
-          <span className="move-strategy-tag">
-            <SquareText text={recommendation.title} />
-          </span>
+          {recommendation.title && (
+            <span className="move-strategy-tag">
+              <SquareText text={recommendation.title} />
+            </span>
+          )}
         </div>
       </div>
       {recommendation.explanation && (

@@ -3,47 +3,49 @@ import { Eye } from "lucide-react";
 import { useTranslation } from "../../i18n/LanguageProvider.tsx";
 import { sideName } from "../../domain/chess/position.ts";
 import { moveDescription } from "../../domain/chess/moves.ts";
+import { planShownAt } from "../../domain/coach/continuationPlans.ts";
 import { SquareText } from "../board/SquareHighlight.tsx";
 import { movePreviewEvents, type MovePreviewProps } from "./previewEvents.ts";
 
 export function Continuation(props: MovePreviewProps) {
   const { t } = useTranslation();
-  const steps = props.candidate.continuation.map((move, index) => ({
-    move,
-    ply: index + 1,
-    description: moveDescription(move, t),
-    focus: index === 0 ? props.candidate.explanationFocus : undefined,
-    heading:
-      index === 0
-        ? t("coach.best.heading")
-        : index === 1
-          ? t("coach.continuation.replyHeading")
-          : sideName(move.color, t),
-  }));
+  const { candidate } = props;
   return (
     <div className="continuation" aria-label={t("coach.continuation.label")}>
       <p className="exploration-note">{t("coach.exploration.note")}</p>
       <div className="continuation-moves">
-        {steps.map(({ move, ply, focus, description, heading }) => {
+        {candidate.continuation.map((move, index) => {
+          const ply = index + 1;
+          const side = sideName(move.color, t);
+          const description = moveDescription(move, t);
+          const focus = ply === 1 ? candidate.explanationFocus : undefined;
+          const planStep = Boolean(planShownAt(candidate.plan, ply));
+          const heading = planStep
+            ? t("coach.continuation.planStep")
+            : ply === 1
+              ? t("coach.best.heading")
+              : ply === 2
+                ? t("coach.continuation.replyHeading")
+                : side;
           const selected =
-            props.preview?.candidate === props.candidate &&
-            props.preview.ply === ply;
+            props.preview?.candidate === candidate && props.preview.ply === ply;
+          const label = t(
+            "coach.continuation.previewMove",
+            ply,
+            side,
+            description,
+          );
           return (
             <button
               key={move.lan + ply}
               type="button"
-              className={selected ? "current-step" : ""}
+              className={[selected && "current-step", planStep && "plan-step"]
+                .filter(Boolean)
+                .join(" ")}
               aria-pressed={selected}
-              aria-label={t(
-                "coach.continuation.previewMove",
-                ply,
-                sideName(move.color, t),
-                description,
-              )}
+              aria-label={planStep ? `${heading}. ${label}` : label}
               {...movePreviewEvents({ ...props, ply, focus })}
-              onClick={() =>
-                props.onInspect(props.candidate, ply, "click", focus)
-              }
+              onClick={() => props.onInspect(candidate, ply, "click", focus)}
             >
               <span className="continuation-step-label">{heading}</span>
               <span className="continuation-description">

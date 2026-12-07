@@ -267,7 +267,7 @@ test("captions describe either side, checkmate, castling, promotion, and en pass
   );
 });
 
-test("the h3 walkthrough shows both Nd5 threats, the safer queen move, and the recapture result", async (t) => {
+test("the h3 walkthrough shows both knight threats, the safer queen move, and the recapture result", async (t) => {
   const view = await mount(t, {
     fen: "1kr2r2/ppp1q1bp/3ppn2/8/B1P1P3/1P2BQ2/P2P1PPP/3RR1K1 w - - 4 3",
     best: "f3e2",
@@ -281,7 +281,7 @@ test("the h3 walkthrough shows both Nd5 threats, the safer queen move, and the r
   );
   assert.match(
     document.querySelector(".feedback-best-reason")!.textContent!,
-    /queen to e2, avoiding the attack after Nd5/,
+    /queen stays clear of the attack if their knight moves from f6 to d5/,
   );
   await act(() => button("Show the threat and replies").click());
   const selectStep = (index: number) =>

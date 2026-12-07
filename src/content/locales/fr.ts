@@ -266,9 +266,13 @@ export default {
   "coach.lesson.material.incomplete":
     "L’aperçu s’arrête ici. D’autres captures peuvent suivre.",
   "coach.lesson.best.avoidsAttack":
-    "Votre pièce ({0}) va en {1}, évitant l’attaque après {2}.",
-  "coach.lesson.best.position":
-    "L’ordinateur préfère la position après ce coup.",
+    "Votre pièce ({0}) échappe à l’attaque si la pièce adverse ({1}) se déplace de {2} à {3}.",
+  "coach.lesson.compare.safe":
+    "Votre pièce ({0}) en {1} est à l’abri d’une capture au prochain coup.",
+  "coach.lesson.compare.counterattack":
+    "Votre pièce ({0}) est à l’abri en {1} et attaque maintenant la pièce adverse ({2}) en {3}.",
+  "coach.lesson.compare.recapture":
+    "Si la pièce adverse ({0}) en {1} prend votre {2} en {3}, votre {4} en {5} peut reprendre.",
   "coach.piece.yoursOnSquare": "votre {0} en {1}",
   "common.join.and": " et ",
   "coach.review.error.needsAnalysis":
@@ -337,7 +341,6 @@ export default {
   "coach.explanation.escapeCheck.capture": " en capturant leur {0} en {1}",
   "coach.explanation.escapeCheck.block":
     " en bloquant l’attaque avec votre {0}",
-  "coach.explanation.escapeCheck.kingMove": " en déplaçant votre roi en {0}",
   "coach.explanation.escapeCheck.focus": "Voir comment sortir de l’échec",
   "coach.explanation.captureCheck.title": "Capturez avec échec",
   "coach.explanation.captureCheck.text":
@@ -372,10 +375,6 @@ export default {
   "coach.explanation.openFile.text":
     "La colonne {0} est ouverte : elle ne contient aucun pion.",
   "coach.explanation.openFile.focus": "Voir la colonne ouverte",
-  "coach.explanation.rook.title": "Déplace ta tour en {0}",
-  "coach.explanation.rook.focus": "Voir le coup de votre tour",
-  "coach.explanation.king.title": "Déplace ton roi en {0}",
-  "coach.explanation.king.focus": "Voir le coup de votre roi",
   "coach.explanation.plan.defend.title": "Préparez la défense : {0}",
   "coach.explanation.plan.defend.text":
     "Votre {0} peut se diriger vers {1} pour aider à défendre votre {2} en {3}.",
@@ -397,11 +396,7 @@ export default {
   "coach.explanation.blockade.focus": "Voir le pion bloqué",
   "coach.explanation.plan.attack.text":
     "Votre {0} peut se diriger vers {1} pour attaquer la pièce adverse en {3} ({2}).",
-  "coach.explanation.pawn.title": "Avance ton pion en {0}",
-  "coach.explanation.pawn.focus": "Voir l’avancée de votre pion",
-  "coach.explanation.nearCenter.title": "Améliorez une pièce près du centre",
-  "coach.explanation.nearCenter.focus": "Voir le coup près du centre",
-  "coach.explanation.reposition.title": "Déplace ta pièce ({0}) en {1}",
+  "coach.explanation.centerControl.title": "Contrôlez des cases centrales",
   "coach.explanation.reposition.focus": "Voir le coup de votre {0}",
   "coach.reply.checkmate":
     "Leur {0} peut aller en {1}{2} et donner échec et mat.",
@@ -418,6 +413,7 @@ export default {
   "coach.warning.undefended":
     "Ta pièce ({0}) en {1} est attaquée et sans défenseur.",
   "coach.continuation.replyHeading": "Réponse possible de l’adversaire",
+  "coach.continuation.planStep": "Le plan en action",
   "coach.continuation.label": "Une suite possible de la partie",
   "coach.continuation.previewMove": "Aperçu du coup {0} : {1}, {2}",
   "engine.error.noLegalCandidates":

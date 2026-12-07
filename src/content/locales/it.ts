@@ -263,9 +263,13 @@ export default {
   "coach.lesson.material.incomplete":
     "L’anteprima si ferma qui. Potrebbero seguire altre catture.",
   "coach.lesson.best.avoidsAttack":
-    "Il tuo pezzo ({0}) si muove in {1}, evitando l’attacco dopo {2}.",
-  "coach.lesson.best.position":
-    "Il computer preferisce la posizione dopo questa mossa.",
+    "Il tuo pezzo ({0}) evita l’attacco se il pezzo avversario ({1}) si sposta da {2} a {3}.",
+  "coach.lesson.compare.safe":
+    "Il tuo pezzo ({0}) in {1} è al sicuro da una cattura alla prossima mossa.",
+  "coach.lesson.compare.counterattack":
+    "Il tuo pezzo ({0}) è al sicuro in {1} e ora attacca il pezzo avversario ({2}) in {3}.",
+  "coach.lesson.compare.recapture":
+    "Se il pezzo avversario ({0}) in {1} cattura il tuo pezzo ({2}) in {3}, il tuo pezzo ({4}) in {5} può riprendere.",
   "coach.piece.yoursOnSquare": "il tuo pezzo ({0}) in {1}",
   "common.join.and": " e ",
   "coach.review.error.needsAnalysis":
@@ -340,7 +344,6 @@ export default {
     " catturando il pezzo avversario ({0}) in {1}",
   "coach.explanation.escapeCheck.block":
     " bloccando l'attacco con il tuo pezzo ({0})",
-  "coach.explanation.escapeCheck.kingMove": " spostando il re in {0}",
   "coach.explanation.escapeCheck.focus": "Vedi come risolvere lo scacco",
   "coach.explanation.captureCheck.title": "Cattura con scacco",
   "coach.explanation.captureCheck.text":
@@ -375,10 +378,6 @@ export default {
   "coach.explanation.openFile.text":
     "La colonna {0} è aperta: non ci sono pedoni su questa colonna.",
   "coach.explanation.openFile.focus": "Vedi la colonna aperta",
-  "coach.explanation.rook.title": "Muovi la torre in {0}",
-  "coach.explanation.rook.focus": "Vedi la mossa della torre",
-  "coach.explanation.king.title": "Muovi il re in {0}",
-  "coach.explanation.king.focus": "Vedi la mossa del re",
   "coach.explanation.plan.defend.title": "Prepara la difesa: {0}",
   "coach.explanation.plan.defend.text":
     "Il tuo pezzo ({0}) può raggiungere {1} per aiutare a difendere il tuo pezzo in {3} ({2}).",
@@ -400,11 +399,7 @@ export default {
   "coach.explanation.blockade.focus": "Vedi il pedone bloccato",
   "coach.explanation.plan.attack.text":
     "Il tuo pezzo ({0}) può raggiungere {1} per attaccare il pezzo avversario in {3} ({2}).",
-  "coach.explanation.pawn.title": "Avanza il pedone in {0}",
-  "coach.explanation.pawn.focus": "Vedi l'avanzata del pedone",
-  "coach.explanation.nearCenter.title": "Migliora un pezzo vicino al centro",
-  "coach.explanation.nearCenter.focus": "Vedi la mossa vicino al centro",
-  "coach.explanation.reposition.title": "Muovi il pezzo ({0}) in {1}",
+  "coach.explanation.centerControl.title": "Controlla le case centrali",
   "coach.explanation.reposition.focus": "Vedi la mossa del tuo pezzo ({0})",
   "coach.reply.checkmate":
     "Il pezzo avversario ({0}) può andare in {1}{2} e dare scacco matto.",
@@ -423,6 +418,7 @@ export default {
   "coach.warning.undefended":
     "Il tuo pezzo ({0}) in {1} è attaccato e non è difeso.",
   "coach.continuation.replyHeading": "Possibile risposta dell’avversario",
+  "coach.continuation.planStep": "Il piano in pratica",
   "coach.continuation.label": "Un possibile seguito della partita",
   "coach.continuation.previewMove": "Anteprima della mossa {0}: {1}, {2}",
   "engine.error.noLegalCandidates":

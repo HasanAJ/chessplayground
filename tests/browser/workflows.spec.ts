@@ -189,62 +189,70 @@ test("screenshot import retries a failed model download", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("a camera capture loads the framed position and releases the camera", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await loadFen(page, screenshotPosition);
-  const boardImage = await page
-    .locator(".board-surface .board-grid")
-    .screenshot();
-  await page.getByRole("button", { name: "New game", exact: true }).click();
+for (const rotation of [0, 3, -5]) {
+  test(`a camera capture at ${rotation}° loads the framed position and releases the camera`, async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await loadFen(page, screenshotPosition);
+    const boardImage = await page
+      .locator(".board-surface .board-grid")
+      .screenshot();
+    await page.getByRole("button", { name: "New game", exact: true }).click();
 
-  const camera = await page.evaluateHandle(async (base64) => {
-    const board = new Image();
-    board.src = `data:image/png;base64,${base64}`;
-    await board.decode();
-    const tracks: MediaStreamTrack[] = [];
-    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
-      value: async (constraints: MediaStreamConstraints) => {
-        const frame = document.createElement("canvas");
-        frame.width = 960;
-        frame.height = 540;
-        const context = frame.getContext("2d")!;
-        const stream = frame.captureStream();
-        tracks.push(...stream.getTracks());
-        requestAnimationFrame(() => {
-          context.fillStyle = "#272522";
-          context.fillRect(0, 0, frame.width, frame.height);
-          context.drawImage(board, 237, 27, 486, 486);
+    const camera = await page.evaluateHandle(
+      async ({ base64, rotation }) => {
+        const board = new Image();
+        board.src = `data:image/png;base64,${base64}`;
+        await board.decode();
+        const tracks: MediaStreamTrack[] = [];
+        Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+          value: async (constraints: MediaStreamConstraints) => {
+            const frame = document.createElement("canvas");
+            frame.width = 960;
+            frame.height = 540;
+            const context = frame.getContext("2d")!;
+            const stream = frame.captureStream();
+            tracks.push(...stream.getTracks());
+            requestAnimationFrame(() => {
+              context.fillStyle = "#272522";
+              context.fillRect(0, 0, frame.width, frame.height);
+              const size = rotation ? 448 : 486;
+              context.translate(frame.width / 2, frame.height / 2);
+              context.rotate((rotation * Math.PI) / 180);
+              context.drawImage(board, -size / 2, -size / 2, size, size);
+            });
+            if (constraints.audio !== false) throw new Error("Requested audio");
+            return stream;
+          },
         });
-        if (constraints.audio !== false) throw new Error("Requested audio");
-        return stream;
+        return tracks;
       },
-    });
-    return tracks;
-  }, boardImage.toString("base64"));
-  const trackStates = () =>
-    camera.evaluate((tracks) => tracks.map((track) => track.readyState));
+      { base64: boardImage.toString("base64"), rotation },
+    );
+    const trackStates = () =>
+      camera.evaluate((tracks) => tracks.map((track) => track.readyState));
 
-  await openPositionEditor(page);
-  const scan = page.getByRole("button", { name: "Scan board" });
-  const dialog = page.getByRole("dialog", { name: "Scan board" });
-  const capture = dialog.getByRole("button", { name: "Capture board" });
-  expect(await trackStates()).toEqual([]);
-  await scan.click();
-  await expect(capture).toBeEnabled();
-  await dialog.getByRole("button", { name: "Close camera" }).click();
-  await expect(dialog).toBeHidden();
-  expect(await trackStates()).toEqual(["ended"]);
+    await openPositionEditor(page);
+    const scan = page.getByRole("button", { name: "Scan board" });
+    const dialog = page.getByRole("dialog", { name: "Scan board" });
+    const capture = dialog.getByRole("button", { name: "Capture board" });
+    expect(await trackStates()).toEqual([]);
+    await scan.click();
+    await expect(capture).toBeEnabled();
+    await dialog.getByRole("button", { name: "Close camera" }).click();
+    await expect(dialog).toBeHidden();
+    expect(await trackStates()).toEqual(["ended"]);
 
-  await scan.click();
-  await capture.click();
-  await expect(dialog).toBeHidden();
-  expect(await trackStates()).toEqual(["ended", "ended"]);
-  await expect(page.locator("#fen-input")).toHaveValue(
-    `${screenshotPosition.split(" ")[0]} w - - 0 1`,
-  );
-});
+    await scan.click();
+    await capture.click();
+    await expect(dialog).toBeHidden();
+    expect(await trackStates()).toEqual(["ended", "ended"]);
+    await expect(page.locator("#fen-input")).toHaveValue(
+      `${screenshotPosition.split(" ")[0]} w - - 0 1`,
+    );
+  });
+}
 
 test("camera permission failure can be dismissed without changing the position", async ({
   page,

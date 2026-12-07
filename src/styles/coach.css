@@ -646,6 +646,13 @@
   background: #e6dcf4;
   color: #6d4e93;
 }
+.continuation-moves .plan-step {
+  box-shadow: inset 0 0 0 1px #b69ed0;
+}
+.plan-step .continuation-step-label {
+  color: #5a397a;
+  font-weight: 700;
+}
 .strategy-warning {
   display: flex;
   align-items: flex-start;

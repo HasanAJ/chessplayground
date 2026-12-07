@@ -258,9 +258,13 @@ const en = {
   "coach.lesson.material.incomplete":
     "The preview stops here. More captures may follow.",
   "coach.lesson.best.avoidsAttack":
-    "This moves your {0} to {1}, avoiding the attack after {2}.",
-  "coach.lesson.best.position":
-    "The computer prefers the position after this move.",
+    "Your {0} stays clear of the attack if their {1} moves from {2} to {3}.",
+  "coach.lesson.compare.safe":
+    "Your {0} on {1} is safe from capture on the next move.",
+  "coach.lesson.compare.counterattack":
+    "Your {0} is safe on {1} and now attacks their {2} on {3}.",
+  "coach.lesson.compare.recapture":
+    "If their {0} on {1} takes your {2} on {3}, your {4} on {5} can take it back.",
   "coach.piece.yoursOnSquare": "your {0} on {1}",
   "common.join.and": " and ",
   "coach.review.error.needsAnalysis":
@@ -324,7 +328,6 @@ const en = {
   "coach.explanation.escapeCheck.capture": " by taking their {0} on {1}",
   "coach.explanation.escapeCheck.block":
     " by blocking the attack with your {0}",
-  "coach.explanation.escapeCheck.kingMove": " by moving your king to {0}",
   "coach.explanation.escapeCheck.focus": "See how you escape check",
   "coach.explanation.captureCheck.title": "Capture with check",
   "coach.explanation.captureCheck.text":
@@ -357,10 +360,6 @@ const en = {
   "coach.explanation.openFile.text":
     "The {0}-file is an open file: a column with no pawns.",
   "coach.explanation.openFile.focus": "See the open file",
-  "coach.explanation.rook.title": "Move your rook to {0}",
-  "coach.explanation.rook.focus": "See your rook’s move",
-  "coach.explanation.king.title": "Move your king to {0}",
-  "coach.explanation.king.focus": "See your king’s move",
   "coach.explanation.plan.defend.title": "Plan to defend your {0}",
   "coach.explanation.plan.defend.text":
     "Your {0} can head toward {1} to help defend your {2} on {3}.",
@@ -382,11 +381,7 @@ const en = {
   "coach.explanation.blockade.focus": "See the blocked pawn",
   "coach.explanation.plan.attack.text":
     "Your {0} can head toward {1} to attack their {2} on {3}.",
-  "coach.explanation.pawn.title": "Advance your pawn to {0}",
-  "coach.explanation.pawn.focus": "See your pawn’s advance",
-  "coach.explanation.nearCenter.title": "Improve a piece near the center",
-  "coach.explanation.nearCenter.focus": "See the move near the center",
-  "coach.explanation.reposition.title": "Move your {0} to {1}",
+  "coach.explanation.centerControl.title": "Control center squares",
   "coach.explanation.reposition.focus": "See your {0}’s move",
   "coach.reply.checkmate": "Their {0} can move to {1}{2} and give checkmate.",
   "coach.reply.castle": "They can castle {0}{1}.",
@@ -402,6 +397,7 @@ const en = {
   "coach.warning.undefended":
     "Your {0} on {1} is under attack with no defender.",
   "coach.continuation.replyHeading": "Opponent’s possible reply",
+  "coach.continuation.planStep": "The plan in action",
   "coach.continuation.label": "One way the game could continue",
   "coach.continuation.previewMove": "Preview move {0}: {1}, {2}",
   "engine.error.noLegalCandidates":
