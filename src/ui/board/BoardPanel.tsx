@@ -15,7 +15,7 @@ import {
 import { useTranslation } from "../../i18n/LanguageProvider.tsx";
 import { opposite, setupFen, withTurn } from "../../domain/chess/position.ts";
 import type { PositionEvaluation } from "../../domain/chess/evaluation.ts";
-import type { BoardImageSource } from "../../infrastructure/screenshot/recognizeBoard.ts";
+import type { RecognizedBoard } from "../../infrastructure/screenshot/recognizeBoard.ts";
 import type { GameController } from "../game/useGameController.ts";
 import type { ComputerSettings } from "../computer/useComputerSettings.ts";
 import type { Recommendations } from "../coach/useRecommendations.ts";
@@ -26,6 +26,7 @@ import { BoardPreviewControls } from "./BoardPreviewControls.tsx";
 import { MaterialBalance } from "./MaterialBalance.tsx";
 import { PieceTray } from "./PieceTray.tsx";
 import { Chessboard } from "./Chessboard.tsx";
+import { BoardCamera } from "./BoardCamera.tsx";
 import { scrollToBoard } from "./scrollToBoard.ts";
 import {
   useBoardInteractions,
@@ -72,7 +73,7 @@ type Props = {
   onRandomPosition: () => void;
   onShowHistory: (ply: number) => void;
 };
-type BoardImageImport = { key: string; source: BoardImageSource } & (
+type BoardImageImport = { key: string } & (
   { state: "reading"; image: Blob } | { state: "unreadable" | "unavailable" }
 );
 type OrientationCorrection = { position: Chess; alternate: Chess };
@@ -199,6 +200,7 @@ export function BoardPanel(props: Props) {
   );
   const { setFlipped } = board;
   const [editor, setEditor] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [imageImport, setImageImport] = useState<BoardImageImport | null>(null);
   const [orientationCorrection, setOrientationCorrection] =
     useState<OrientationCorrection | null>(null);
@@ -252,18 +254,28 @@ export function BoardPanel(props: Props) {
   const currentImport =
     props.active && imageImport?.key === positionKey ? imageImport : null;
   const readingBoardImage = currentImport?.state === "reading";
+  const loadScannedPosition = useCallback(
+    (result: RecognizedBoard) => {
+      loadPosition(result.game, result.alternate);
+      setFlipped(result.flipped);
+      setImageImport(null);
+    },
+    [loadPosition, setFlipped],
+  );
   const importBoardImage = useCallback(
-    (image: Blob, source: BoardImageSource = "screenshot") => {
-      setImageImport({ key: positionKey, source, state: "reading", image });
+    (image: Blob) => {
+      setImageImport({ key: positionKey, state: "reading", image });
       scrollToBoard();
     },
     [positionKey],
   );
   useEffect(() => {
-    props.onDraggingChange(board.freeDrag !== null || readingBoardImage);
-  }, [props.onDraggingChange, board.freeDrag, readingBoardImage]);
+    props.onDraggingChange(
+      board.freeDrag !== null || readingBoardImage || cameraOpen,
+    );
+  }, [props.onDraggingChange, board.freeDrag, readingBoardImage, cameraOpen]);
   useEffect(() => {
-    if (!props.active) return;
+    if (!props.active || cameraOpen) return;
     function pasteScreenshot(event: ClipboardEvent) {
       if (event.defaultPrevented) return;
       const image = Array.from(event.clipboardData?.files ?? []).find((file) =>
@@ -275,35 +287,33 @@ export function BoardPanel(props: Props) {
     }
     document.addEventListener("paste", pasteScreenshot);
     return () => document.removeEventListener("paste", pasteScreenshot);
-  }, [props.active, importBoardImage]);
+  }, [props.active, importBoardImage, cameraOpen]);
   useEffect(() => {
     if (!currentImport) {
       if (imageImport) setImageImport(null);
       return;
     }
     if (currentImport.state !== "reading") return;
-    const { key, source, image } = currentImport;
+    const { key, image } = currentImport;
     const request = new AbortController();
     void import("../../infrastructure/screenshot/recognizeBoard.ts")
       .then(({ recognizePlayableBoard }) =>
-        recognizePlayableBoard(image, source, request.signal),
+        recognizePlayableBoard({ screenshot: image }, request.signal),
       )
       .then((result) => {
         if (request.signal.aborted) return;
         if (result?.state !== "ready") {
-          setImageImport({ key, source, state: result?.state ?? "unreadable" });
+          setImageImport({ key, state: result?.state ?? "unreadable" });
           return;
         }
-        loadPosition(result.game, result.alternate);
-        setFlipped(result.flipped);
-        setImageImport(null);
+        loadScannedPosition(result);
       })
       .catch(() => {
         if (!request.signal.aborted)
-          setImageImport({ key, source, state: "unavailable" });
+          setImageImport({ key, state: "unavailable" });
       });
     return () => request.abort();
-  }, [currentImport, imageImport, loadPosition, setFlipped]);
+  }, [currentImport, imageImport, loadScannedPosition]);
   const top: Color = board.flipped ? "w" : "b",
     bottom: Color = board.flipped ? "b" : "w";
   const tray = (color: Color, id: string) => (
@@ -377,9 +387,7 @@ export function BoardPanel(props: Props) {
             {t(
               currentImport.state === "unavailable"
                 ? "position.recognition.unavailable"
-                : currentImport.source === "camera"
-                  ? "position.camera.error"
-                  : "position.screenshot.error",
+                : "position.screenshot.error",
             )}
           </p>
         )}
@@ -424,10 +432,15 @@ export function BoardPanel(props: Props) {
             fen={fen}
             onLoad={loadPosition}
             onImportScreenshot={importBoardImage}
-            onCaptureBoard={
-              props.active
-                ? (image) => importBoardImage(image, "camera")
-                : undefined
+            camera={
+              props.active && (
+                <BoardCamera
+                  key={positionKey}
+                  disabled={readingBoardImage}
+                  onOpenChange={setCameraOpen}
+                  onScan={loadScannedPosition}
+                />
+              )
             }
           />
         </div>

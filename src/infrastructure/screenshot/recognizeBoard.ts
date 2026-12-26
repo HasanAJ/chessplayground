@@ -1,22 +1,14 @@
 import {
-  boardness,
   createRecognizer,
-  findChessboardCorners,
   flipPlacement,
   resolveOrientation,
-  rgbaToGray,
   type BoardScanResult,
 } from "@scoriiu/fenshot";
 import modelUrl from "@scoriiu/fenshot/model/chess-tiles-v2.onnx?url";
 import wasmLoaderUrl from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
 import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import { checkedGame } from "../../domain/chess/position.ts";
-
-export type BoardImageSource = "screenshot" | "camera";
-
-const CAMERA_ALIGNMENT_SIZE = 256;
-const MAX_CAMERA_ROTATION = 8;
-const MIN_CHECKERBOARD_CORRELATION = 0.8;
+import { alignCameraFrame } from "./cameraFrame.ts";
 
 let recognizer: ReturnType<typeof createRecognizer> | undefined;
 
@@ -69,85 +61,47 @@ function playablePosition(result: BoardScanResult | null) {
   return null;
 }
 
-function drawRotatedFrame(
-  context: CanvasRenderingContext2D,
-  frame: ImageBitmap,
-  degrees: number,
-) {
-  const { width, height } = context.canvas;
-  context.resetTransform();
-  context.clearRect(0, 0, width, height);
-  context.translate(width / 2, height / 2);
-  context.rotate((degrees * Math.PI) / 180);
-  context.drawImage(frame, -width / 2, -height / 2, width, height);
-}
+export type RecognizedBoard = NonNullable<ReturnType<typeof playablePosition>>;
 
-async function alignCameraFrame(frame: ImageBitmap) {
-  const canvas = document.createElement("canvas");
-  const size = Math.min(CAMERA_ALIGNMENT_SIZE, frame.width);
-  canvas.width = canvas.height = size;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) return null;
-
-  // Compare small previews so only the best rotation needs another model run.
-  let bestRotation = 0;
-  let bestScore = MIN_CHECKERBOARD_CORRELATION;
-  for (
-    let degrees = -MAX_CAMERA_ROTATION;
-    degrees <= MAX_CAMERA_ROTATION;
-    degrees++
-  ) {
-    drawRotatedFrame(context, frame, degrees);
-    const { data } = context.getImageData(0, 0, size, size);
-    const gray = rgbaToGray(data, size, size);
-    const corners = findChessboardCorners(gray);
-    if (!corners) continue;
-    const score = boardness(gray, corners);
-    if (score > bestScore || (score === bestScore && degrees === 0)) {
-      bestScore = score;
-      bestRotation = degrees;
-    }
-  }
-  if (!bestRotation) return null;
-
-  canvas.width = frame.width;
-  canvas.height = frame.height;
-  drawRotatedFrame(context, frame, bestRotation);
-  return createImageBitmap(canvas).catch(() => null);
+function fitsInFrame(scan: BoardScanResult | null) {
+  // The detector pads missing tiles at the edge. A whole clipped file
+  // can otherwise be classified as empty with high confidence.
+  if (!scan?.frame) return false;
+  const { x0, y0, x1, y1 } = scan.corners;
+  return (
+    x0 >= 0 && y0 >= 0 && x1 <= scan.frame.width && y1 <= scan.frame.height
+  );
 }
 
 export async function recognizePlayableBoard(
-  image: Blob,
-  source: BoardImageSource,
+  source: { screenshot: Blob } | { camera: HTMLCanvasElement },
   signal: AbortSignal,
 ) {
   if (signal.aborted) return null;
+  const image = "camera" in source ? source.camera : source.screenshot;
   const bitmap = await createImageBitmap(image).catch(() => null);
   if (!bitmap) return null;
+  const current = (recognizer ??= createRecognizer({
+    modelUrl,
+    wasmPaths: { mjs: wasmLoaderUrl, wasm: wasmUrl },
+  }));
+  let aligned: ImageBitmap | null = null;
   try {
     if (signal.aborted) return null;
-    const current = (recognizer ??= createRecognizer({
-      modelUrl,
-      wasmPaths: { mjs: wasmLoaderUrl, wasm: wasmUrl },
-    }));
-    try {
-      const position = playablePosition(await current.recognize(bitmap));
-      if (position || source !== "camera" || signal.aborted) return position;
+    const scan = await current.recognize(bitmap);
+    if (signal.aborted) return null;
+    if ("screenshot" in source) return playablePosition(scan);
+    const position = fitsInFrame(scan) && playablePosition(scan);
+    if (position) return position;
 
-      const aligned = await alignCameraFrame(bitmap);
-      if (!aligned) return null;
-      try {
-        return signal.aborted
-          ? null
-          : playablePosition(await current.recognize(aligned));
-      } finally {
-        aligned.close();
-      }
-    } catch {
-      if (recognizer === current) recognizer = undefined;
-      return { state: "unavailable" } as const;
-    }
+    aligned = await alignCameraFrame(bitmap);
+    if (!aligned || signal.aborted) return null;
+    return playablePosition(await current.recognize(aligned));
+  } catch {
+    if (recognizer === current) recognizer = undefined;
+    return { state: "unavailable" } as const;
   } finally {
+    aligned?.close();
     bitmap.close();
   }
 }

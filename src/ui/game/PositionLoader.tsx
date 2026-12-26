@@ -1,4 +1,10 @@
-import { useEffect, useReducer, useRef, type FormEvent } from "react";
+import {
+  useEffect,
+  useReducer,
+  useRef,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import type { Chess } from "chess.js";
 import { Copy, ImagePlus } from "lucide-react";
 import { checkedGame } from "../../domain/chess/position.ts";
@@ -9,19 +15,18 @@ import {
   type Diagnostic,
 } from "../../i18n/notices.ts";
 import { useTranslation } from "../../i18n/LanguageProvider.tsx";
-import { BoardCamera } from "../board/BoardCamera.tsx";
 
 type State = { text: string; error: Diagnostic | null };
 export function PositionLoader({
   fen,
   onLoad,
   onImportScreenshot,
-  onCaptureBoard,
+  camera,
 }: {
   fen: string;
   onLoad: (game: Chess) => void;
   onImportScreenshot: (image: File) => void;
-  onCaptureBoard?: (image: Blob) => void;
+  camera?: ReactNode;
 }) {
   const { t } = useTranslation();
   const screenshotPicker = useRef<HTMLInputElement>(null);
@@ -89,7 +94,7 @@ export function PositionLoader({
           <ImagePlus size={17} aria-hidden="true" />
           {t("position.screenshot.open")}
         </button>
-        {onCaptureBoard && <BoardCamera onCapture={onCaptureBoard} />}
+        {camera}
         <input
           ref={screenshotPicker}
           type="file"

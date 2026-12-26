@@ -254,6 +254,94 @@ for (const rotation of [0, 3, -5]) {
   });
 }
 
+test("a clipped board can be retaken at an angle without reopening the camera", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await loadFen(page, screenshotPosition);
+  await page.getByRole("button", { name: "Flip board" }).click();
+  const grid = page.locator(".board-surface .board-grid");
+  // Keep the mobile analysis controls clear of the last rank.
+  await grid.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  const image = await grid.screenshot();
+  await page.getByRole("button", { name: "New game", exact: true }).click();
+  await openPositionEditor(page);
+  const fen = page.locator("#fen-input");
+  const initial = await fen.inputValue();
+  const camera = await page.evaluateHandle(async (base64) => {
+    const board = new Image();
+    board.src = `data:image/png;base64,${base64}`;
+    await board.decode();
+    const frame = document.createElement("canvas");
+    frame.width = 540;
+    frame.height = 960;
+    const context = frame.getContext("2d")!;
+    const stream = frame.captureStream();
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+      value: async () => {
+        requestAnimationFrame(() => {
+          // Both kings are visible but the leftmost file is missing.
+          context.drawImage(board, -56, 256, 448, 448);
+        });
+        return stream;
+      },
+    });
+    function reframe() {
+      // Simulate a washed-out screen viewed from above. Its near edge
+      // appears wider and the ranks get progressively shorter.
+      context.fillStyle = "#272522";
+      context.fillRect(0, 0, frame.width, frame.height);
+      context.globalAlpha = 0.6;
+      const size = 408;
+      for (let y = -220; y < 220; y++) {
+        const scale = 1 - (0.14 * y) / size;
+        const sourceY = (0.5 + y / (size * scale)) * board.height;
+        const width = size * scale;
+        context.drawImage(
+          board,
+          0,
+          sourceY,
+          board.width,
+          board.height / size,
+          270 - width / 2,
+          480 + y,
+          width,
+          1,
+        );
+      }
+    }
+    return { track: stream.getVideoTracks()[0], reframe };
+  }, image.toString("base64"));
+  const dialog = page.getByRole("dialog", { name: "Scan board" });
+  const capture = dialog.getByRole("button", { name: "Capture board" });
+  await page.getByRole("button", { name: "Scan board" }).click();
+  await capture.click();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Couldn’t read the board",
+  );
+  await expect(fen).toHaveValue(initial);
+  expect(await camera.evaluate(({ track }) => track.readyState)).toBe("live");
+  await camera.evaluate(
+    ({ reframe }) =>
+      new Promise<void>((resolve) => {
+        const video = document.querySelector(
+          "dialog[open] video",
+        ) as HTMLVideoElement;
+        video.requestVideoFrameCallback(() => resolve());
+        reframe();
+      }),
+  );
+  await capture.click();
+  await expect(dialog).toBeHidden();
+  expect(await camera.evaluate(({ track }) => track.readyState)).toBe("ended");
+  await expect(fen).toHaveValue(
+    `${screenshotPosition.split(" ")[0]} w - - 0 1`,
+  );
+  await expect(
+    page.locator(".board-grid [data-square]").first(),
+  ).toHaveAttribute("data-square", "h1");
+});
+
 test("camera permission failure can be dismissed without changing the position", async ({
   page,
 }) => {

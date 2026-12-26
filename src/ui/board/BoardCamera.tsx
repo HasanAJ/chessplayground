@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, X } from "lucide-react";
 import { useTranslation } from "../../i18n/LanguageProvider.tsx";
+import type { RecognizedBoard } from "../../infrastructure/screenshot/recognizeBoard.ts";
+import { scrollToBoard } from "./scrollToBoard.ts";
 
 function stopTracks(stream: MediaStream | null) {
   stream?.getTracks().forEach((track) => track.stop());
@@ -11,12 +13,22 @@ function stopCamera(video: HTMLVideoElement) {
   video.srcObject = null;
 }
 
-type CameraStatus = "opening" | "ready" | "capturing" | "unavailable";
+type CameraStatus =
+  | "opening"
+  | "ready"
+  | "capturing"
+  | "unavailable"
+  | "unreadable"
+  | "modelError";
 
 export function BoardCamera({
-  onCapture,
+  disabled,
+  onOpenChange,
+  onScan,
 }: {
-  onCapture: (image: Blob) => void;
+  disabled: boolean;
+  onOpenChange: (open: boolean) => void;
+  onScan: (result: RecognizedBoard) => void;
 }) {
   const { t } = useTranslation();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -24,11 +36,20 @@ export function BoardCamera({
   const cameraRequest = useRef<AbortController | null>(null);
   const [status, setStatus] = useState<CameraStatus>("opening");
 
-  useEffect(() => () => cameraRequest.current?.abort(), []);
+  const canCapture =
+    status === "ready" || status === "unreadable" || status === "modelError";
+  useEffect(
+    () => () => {
+      cameraRequest.current?.abort();
+      onOpenChange(false);
+    },
+    [onOpenChange],
+  );
 
   function closeCamera() {
     cameraRequest.current?.abort();
     dialogRef.current?.close();
+    onOpenChange(false);
   }
 
   async function openCamera() {
@@ -37,6 +58,7 @@ export function BoardCamera({
     cameraRequest.current = request;
     setStatus("opening");
     dialogRef.current?.showModal();
+    onOpenChange(true);
 
     function unavailable() {
       if (request.signal.aborted) return;
@@ -67,11 +89,11 @@ export function BoardCamera({
     }
   }
 
-  function captureBoard() {
+  async function captureBoard() {
     const video = videoRef.current!;
     const request = cameraRequest.current!;
     const size = Math.min(video.videoWidth, video.videoHeight);
-    if (status !== "ready" || !size) return;
+    if (!canCapture || !size) return;
 
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = size;
@@ -94,24 +116,37 @@ export function BoardCamera({
       size,
     );
     setStatus("capturing");
-    stopCamera(video);
-    canvas.toBlob((image) => {
-      if (request.signal.aborted) return;
-      if (!image) {
-        setStatus("unavailable");
-        return;
-      }
-      closeCamera();
-      onCapture(image);
-    });
+    const result =
+      await import("../../infrastructure/screenshot/recognizeBoard.ts")
+        .then(({ recognizePlayableBoard }) =>
+          recognizePlayableBoard({ camera: canvas }, request.signal),
+        )
+        .catch(() => ({ state: "unavailable" }) as const);
+    if (request.signal.aborted) return;
+    if (result?.state !== "ready") {
+      setStatus(result ? "modelError" : "unreadable");
+      return;
+    }
+    closeCamera();
+    onScan(result);
+    scrollToBoard();
   }
 
   const label = t("position.camera.open");
+  const error =
+    status === "unavailable"
+      ? t("position.camera.unavailable")
+      : status === "modelError"
+        ? t("position.recognition.unavailable")
+        : status === "unreadable"
+          ? t("position.camera.error")
+          : null;
   return (
     <>
       <button
         type="button"
         className="board-image-trigger"
+        disabled={disabled}
         aria-haspopup="dialog"
         aria-label={label}
         title={label}
@@ -143,9 +178,9 @@ export function BoardCamera({
             <X size={20} aria-hidden="true" />
           </button>
         </div>
-        {status === "unavailable" ? (
+        {error ? (
           <p className="fen-error" role="alert">
-            {t("position.camera.unavailable")}
+            {error}
           </p>
         ) : (
           <p className="board-camera-instructions">
@@ -164,11 +199,15 @@ export function BoardCamera({
           <button
             type="button"
             className="new-game-button board-camera-capture"
-            disabled={status !== "ready"}
+            disabled={!canCapture}
             onClick={captureBoard}
           >
             <Camera size={17} aria-hidden="true" />
-            {t("position.camera.capture")}
+            {status === "capturing" ? (
+              <span role="status">{t("position.recognition.reading")}</span>
+            ) : (
+              t("position.camera.capture")
+            )}
           </button>
         )}
       </dialog>
