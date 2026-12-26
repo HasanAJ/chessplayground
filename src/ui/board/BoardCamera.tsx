@@ -1,21 +1,39 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Camera, X } from "lucide-react";
 import { useTranslation } from "../../i18n/LanguageProvider.tsx";
 import type { RecognizedBoard } from "../../infrastructure/screenshot/recognizeBoard.ts";
 import { scrollToBoard } from "./scrollToBoard.ts";
 
-function stopTracks(stream: MediaStream | null) {
-  stream?.getTracks().forEach((track) => track.stop());
+const SAMPLE_INTERVAL_MS = 250;
+const RETRY_DELAY_MS = 1000;
+
+function frameContext(size: number, willReadFrequently = false) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  return canvas.getContext("2d", { willReadFrequently });
 }
 
-function stopCamera(video: HTMLVideoElement) {
-  stopTracks(video.srcObject as MediaStream | null);
-  video.srcObject = null;
+// Both preview detection and recognition use the center square visible
+// through the video's object-fit: cover.
+function drawFrame(video: HTMLVideoElement, context: CanvasRenderingContext2D) {
+  const size = Math.min(video.videoWidth, video.videoHeight);
+  context.drawImage(
+    video,
+    (video.videoWidth - size) / 2,
+    (video.videoHeight - size) / 2,
+    size,
+    size,
+    0,
+    0,
+    context.canvas.width,
+    context.canvas.height,
+  );
 }
 
 type CameraStatus =
   | "opening"
   | "ready"
+  | "retrying"
   | "capturing"
   | "unavailable"
   | "unreadable"
@@ -34,10 +52,18 @@ export function BoardCamera({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const cameraRequest = useRef<AbortController | null>(null);
+  const capturing = useRef(false);
   const [status, setStatus] = useState<CameraStatus>("opening");
+  const [detected, setDetected] = useState(false);
 
-  const canCapture =
-    status === "ready" || status === "unreadable" || status === "modelError";
+  // Give the user time to adjust after a missed read. Manual capture stays available.
+  const scanDelay =
+    status === "ready"
+      ? 0
+      : status === "retrying" || status === "unreadable"
+        ? RETRY_DELAY_MS
+        : null;
+  const canCapture = scanDelay !== null || status === "modelError";
   useEffect(
     () => () => {
       cameraRequest.current?.abort();
@@ -46,9 +72,57 @@ export function BoardCamera({
     [onOpenChange],
   );
 
+  const captureAutomatically = useEffectEvent(() => void captureBoard("auto"));
+  useEffect(() => {
+    if (scanDelay === null) return;
+    const video = videoRef.current!;
+    const { signal } = cameraRequest.current!;
+    let timer: number;
+    let stopped = false;
+    const cancelled = () => stopped || signal.aborted || capturing.current;
+    async function start() {
+      const detector =
+        await import("../../infrastructure/screenshot/cameraFrame.ts").catch(
+          () => null,
+        );
+      if (cancelled()) return;
+      const context = detector && frameContext(detector.PREVIEW_SIZE, true);
+      if (!detector || !context) {
+        setStatus("modelError");
+        return;
+      }
+      const size = detector.PREVIEW_SIZE;
+      context.imageSmoothingQuality = "high";
+      const detect = detector.createBoardDetector();
+      const sample = () => {
+        if (cancelled()) return;
+        if (document.hidden || video.readyState < video.HAVE_CURRENT_DATA) {
+          setDetected(false);
+        } else {
+          drawFrame(video, context);
+          const { data } = context.getImageData(0, 0, size, size);
+          const result = detect(data, performance.now());
+          setDetected(result !== "searching");
+          if (result === "steady") {
+            captureAutomatically();
+            return;
+          }
+        }
+        timer = window.setTimeout(sample, SAMPLE_INTERVAL_MS);
+      };
+      sample();
+    }
+    timer = window.setTimeout(start, scanDelay);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [scanDelay]);
+
   function closeCamera() {
     cameraRequest.current?.abort();
     dialogRef.current?.close();
+    setStatus("opening");
     onOpenChange(false);
   }
 
@@ -56,7 +130,8 @@ export function BoardCamera({
     const video = videoRef.current!;
     const request = new AbortController();
     cameraRequest.current = request;
-    setStatus("opening");
+    capturing.current = false;
+    setDetected(false);
     dialogRef.current?.showModal();
     onOpenChange(true);
 
@@ -71,14 +146,21 @@ export function BoardCamera({
         audio: false,
         video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 } },
       });
+      const stopTracks = () =>
+        stream.getTracks().forEach((track) => track.stop());
       if (request.signal.aborted) {
-        stopTracks(stream);
+        stopTracks();
         return;
       }
       video.srcObject = stream;
-      request.signal.addEventListener("abort", () => stopCamera(video), {
-        once: true,
-      });
+      request.signal.addEventListener(
+        "abort",
+        () => {
+          stopTracks();
+          video.srcObject = null;
+        },
+        { once: true },
+      );
       stream.getVideoTracks()[0]?.addEventListener("ended", unavailable, {
         signal: request.signal,
       });
@@ -89,42 +171,35 @@ export function BoardCamera({
     }
   }
 
-  async function captureBoard() {
+  async function captureBoard(mode: "auto" | "manual") {
     const video = videoRef.current!;
     const request = cameraRequest.current!;
     const size = Math.min(video.videoWidth, video.videoHeight);
-    if (!canCapture || !size) return;
+    if (!canCapture || !size || request.signal.aborted || capturing.current)
+      return;
 
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = size;
-    const context = canvas.getContext("2d");
+    const context = frameContext(size);
     if (!context) {
       request.abort();
       setStatus("unavailable");
       return;
     }
-    // Match the center square shown by the camera preview's object-fit: cover.
-    context.drawImage(
-      video,
-      (video.videoWidth - size) / 2,
-      (video.videoHeight - size) / 2,
-      size,
-      size,
-      0,
-      0,
-      size,
-      size,
-    );
+    drawFrame(video, context);
+    capturing.current = true;
     setStatus("capturing");
     const result =
       await import("../../infrastructure/screenshot/recognizeBoard.ts")
         .then(({ recognizePlayableBoard }) =>
-          recognizePlayableBoard({ camera: canvas }, request.signal),
+          recognizePlayableBoard({ camera: context.canvas }, request.signal),
         )
         .catch(() => ({ state: "unavailable" }) as const);
     if (request.signal.aborted) return;
+    capturing.current = false;
     if (result?.state !== "ready") {
-      setStatus(result ? "modelError" : "unreadable");
+      setDetected(false);
+      setStatus(
+        result ? "modelError" : mode === "auto" ? "retrying" : "unreadable",
+      );
       return;
     }
     closeCamera();
@@ -138,7 +213,7 @@ export function BoardCamera({
       ? t("position.camera.unavailable")
       : status === "modelError"
         ? t("position.recognition.unavailable")
-        : status === "unreadable"
+        : status === "unreadable" && !detected
           ? t("position.camera.error")
           : null;
   return (
@@ -183,8 +258,8 @@ export function BoardCamera({
             {error}
           </p>
         ) : (
-          <p className="board-camera-instructions">
-            {t("position.camera.frame")}
+          <p className="board-camera-instructions" aria-live="polite">
+            {t(detected ? "position.camera.detected" : "position.camera.frame")}
           </p>
         )}
         <div className="board-camera-preview" hidden={status === "unavailable"}>
@@ -192,7 +267,11 @@ export function BoardCamera({
           {status === "opening" ? (
             <span role="status">{t("position.camera.opening")}</span>
           ) : (
-            <div className="board-camera-guide" aria-hidden="true" />
+            <div
+              className="board-camera-guide"
+              data-detected={detected}
+              aria-hidden="true"
+            />
           )}
         </div>
         {status !== "unavailable" && (
@@ -200,7 +279,7 @@ export function BoardCamera({
             type="button"
             className="new-game-button board-camera-capture"
             disabled={!canCapture}
-            onClick={captureBoard}
+            onClick={() => void captureBoard("manual")}
           >
             <Camera size={17} aria-hidden="true" />
             {status === "capturing" ? (

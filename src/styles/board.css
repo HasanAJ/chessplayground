@@ -642,21 +642,20 @@
   width: 44px;
   height: 44px;
 }
-.board-camera-instructions,
-.board-camera .fen-error {
+.board-camera > p {
   margin: 6px 0 12px;
   line-height: 1.5;
-  font-size: var(--text-sm);
 }
 .board-camera-instructions {
+  font-size: var(--text-sm);
   color: var(--muted);
+  min-height: 3em;
 }
 .board-camera-preview:not([hidden]) {
   position: relative;
   display: grid;
   place-items: center;
   width: min(100%, 56dvh);
-  aspect-ratio: 1;
   margin-inline: auto;
   overflow: hidden;
   border-radius: 10px;
@@ -664,21 +663,22 @@
   color: var(--paper);
 }
 .board-camera-preview video {
-  position: absolute;
-  inset: 0;
   width: 100%;
-  height: 100%;
+  aspect-ratio: 1;
   object-fit: cover;
 }
-.board-camera-preview [role="status"] {
-  position: relative;
-}
+.board-camera-preview [role="status"],
 .board-camera-guide {
   position: absolute;
+}
+.board-camera-guide {
   inset: 5%;
   border: 2px solid #fff;
   box-shadow: 0 0 0 40px #0006;
   pointer-events: none;
+}
+.board-camera-guide[data-detected="true"] {
+  border: 3px solid #45ed94;
 }
 .board-camera-capture {
   width: 100%;

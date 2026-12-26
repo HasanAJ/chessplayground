@@ -552,7 +552,9 @@ export default {
   "position.camera.close": "Chiudi fotocamera",
   "position.camera.opening": "Apertura della fotocamera…",
   "position.camera.frame":
-    "Punta la fotocamera di fronte allo schermo e inquadra tutta la scacchiera.",
+    "Inquadra tutta la scacchiera e tieni ferma la fotocamera per lo scatto automatico.",
+  "position.camera.detected":
+    "Scacchiera rilevata. Tieni ferma la fotocamera per un attimo.",
   "position.camera.capture": "Cattura scacchiera",
   "position.camera.unavailable":
     "Impossibile usare la fotocamera. Controlla le autorizzazioni del browser.",

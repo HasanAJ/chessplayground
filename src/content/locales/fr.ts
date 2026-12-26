@@ -548,7 +548,8 @@ export default {
   "position.camera.close": "Fermer la caméra",
   "position.camera.opening": "Ouverture de la caméra…",
   "position.camera.frame":
-    "Placez la caméra face à l’écran et cadrez l’échiquier en entier.",
+    "Cadrez tout l’échiquier et restez immobile pour la capture automatique.",
+  "position.camera.detected": "Échiquier détecté. Ne bougez plus un instant.",
   "position.camera.capture": "Capturer l’échiquier",
   "position.camera.unavailable":
     "Impossible d’utiliser la caméra. Vérifiez les autorisations du navigateur.",

@@ -4,7 +4,7 @@ A browser-based chess playground with Stockfish analysis, move explanations, a c
 
 To load a Chess.com screenshot, drop it on the board, paste it, or choose a file with **Import** next to the FEN controls. On a phone, open **Edit position** to find **Import** and **Scan**.
 
-To scan a Chess.com board on another screen, allow camera access, fit all four corners inside the frame and tap **Capture board**. If Tempo can’t read the position, the camera stays open so you can adjust the angle and try again. A successful scan or closing the dialog turns the camera off. Camera access on a phone requires HTTPS. Recognition runs in your browser.
+To scan a Chess.com board on another screen, allow camera access and fit all four corners inside the frame. When the frame turns green, hold still for half a second. Tempo captures the board automatically and retries if the position is unclear. You can also tap **Capture board** to take a shot yourself. A successful scan or closing the dialog turns the camera off. Camera access on a phone requires HTTPS. Recognition runs in your browser.
 
 Each import loads the position shown in the image. When Tempo is unsure which side is at the bottom, it offers **Correct board orientation**. The board controls let you change whose turn it is or flip the view. Castling and en passant rights start empty.
 

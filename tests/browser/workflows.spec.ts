@@ -189,154 +189,162 @@ test("screenshot import retries a failed model download", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-for (const rotation of [0, 3, -5]) {
-  test(`a camera capture at ${rotation}° loads the framed position and releases the camera`, async ({
-    page,
-  }) => {
-    await page.goto("/");
-    await loadFen(page, screenshotPosition);
-    const boardImage = await page
-      .locator(".board-surface .board-grid")
-      .screenshot();
-    await page.getByRole("button", { name: "New game", exact: true }).click();
+const scannedFen = `${screenshotPosition.split(" ")[0]} w - - 0 1`;
 
-    const camera = await page.evaluateHandle(
-      async ({ base64, rotation }) => {
-        const board = new Image();
-        board.src = `data:image/png;base64,${base64}`;
-        await board.decode();
-        const tracks: MediaStreamTrack[] = [];
-        Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
-          value: async (constraints: MediaStreamConstraints) => {
-            const frame = document.createElement("canvas");
-            frame.width = 960;
-            frame.height = 540;
-            const context = frame.getContext("2d")!;
-            const stream = frame.captureStream();
-            tracks.push(...stream.getTracks());
-            requestAnimationFrame(() => {
-              context.fillStyle = "#272522";
-              context.fillRect(0, 0, frame.width, frame.height);
-              const size = rotation ? 448 : 486;
-              context.translate(frame.width / 2, frame.height / 2);
-              context.rotate((rotation * Math.PI) / 180);
-              context.drawImage(board, -size / 2, -size / 2, size, size);
-            });
-            if (constraints.audio !== false) throw new Error("Requested audio");
-            return stream;
-          },
-        });
-        return tracks;
-      },
-      { base64: boardImage.toString("base64"), rotation },
-    );
-    const trackStates = () =>
-      camera.evaluate((tracks) => tracks.map((track) => track.readyState));
-
-    await openPositionEditor(page);
-    const scan = page.getByRole("button", { name: "Scan board" });
-    const dialog = page.getByRole("dialog", { name: "Scan board" });
-    const capture = dialog.getByRole("button", { name: "Capture board" });
-    expect(await trackStates()).toEqual([]);
-    await scan.click();
-    await expect(capture).toBeEnabled();
-    await dialog.getByRole("button", { name: "Close camera" }).click();
-    await expect(dialog).toBeHidden();
-    expect(await trackStates()).toEqual(["ended"]);
-
-    await scan.click();
-    await capture.click();
-    await expect(dialog).toBeHidden();
-    expect(await trackStates()).toEqual(["ended", "ended"]);
-    await expect(page.locator("#fen-input")).toHaveValue(
-      `${screenshotPosition.split(" ")[0]} w - - 0 1`,
-    );
-  });
-}
-
-test("a clipped board can be retaken at an angle without reopening the camera", async ({
-  page,
-}) => {
+async function prepareCamera(page: Page, flipped = false) {
   await page.goto("/");
   await loadFen(page, screenshotPosition);
-  await page.getByRole("button", { name: "Flip board" }).click();
+  if (flipped) await page.getByRole("button", { name: "Flip board" }).click();
   const grid = page.locator(".board-surface .board-grid");
   // Keep the mobile analysis controls clear of the last rank.
   await grid.evaluate((node) => node.scrollIntoView({ block: "center" }));
   const image = await grid.screenshot();
   await page.getByRole("button", { name: "New game", exact: true }).click();
-  await openPositionEditor(page);
-  const fen = page.locator("#fen-input");
-  const initial = await fen.inputValue();
   const camera = await page.evaluateHandle(async (base64) => {
     const board = new Image();
     board.src = `data:image/png;base64,${base64}`;
     await board.decode();
     const frame = document.createElement("canvas");
-    frame.width = 540;
-    frame.height = 960;
     const context = frame.getContext("2d")!;
-    const stream = frame.captureStream();
+    const tracks: MediaStreamTrack[] = [];
     Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
-      value: async () => {
-        requestAnimationFrame(() => {
-          // Both kings are visible but the leftmost file is missing.
-          context.drawImage(board, -56, 256, 448, 448);
-        });
+      value: async (constraints: MediaStreamConstraints) => {
+        if (constraints.audio !== false) throw new Error("Requested audio");
+        const stream = frame.captureStream();
+        tracks.push(...stream.getTracks());
         return stream;
       },
     });
-    function reframe() {
-      // Simulate a washed-out screen viewed from above. Its near edge
-      // appears wider and the ranks get progressively shorter.
+    function drawBoard(height: number, size: number, degrees: number) {
+      frame.width = (height * 16) / 9;
+      frame.height = height;
       context.fillStyle = "#272522";
       context.fillRect(0, 0, frame.width, frame.height);
-      context.globalAlpha = 0.6;
-      const size = 408;
-      for (let y = -220; y < 220; y++) {
-        const scale = 1 - (0.14 * y) / size;
-        const sourceY = (0.5 + y / (size * scale)) * board.height;
-        const width = size * scale;
-        context.drawImage(
-          board,
-          0,
-          sourceY,
-          board.width,
-          board.height / size,
-          270 - width / 2,
-          480 + y,
-          width,
-          1,
-        );
+      context.translate(frame.width / 2, frame.height / 2);
+      context.rotate((degrees * Math.PI) / 180);
+      context.drawImage(board, -size / 2, -size / 2, size, size);
+    }
+    return { board, frame, context, tracks, drawBoard };
+  }, image.toString("base64"));
+  await openPositionEditor(page);
+  const dialog = page.getByRole("dialog", { name: "Scan board" });
+  return {
+    camera,
+    dialog,
+    scan: page.getByRole("button", { name: "Scan board" }),
+    capture: dialog.getByRole("button", { name: "Capture board" }),
+    fen: page.locator("#fen-input"),
+    trackStates: () =>
+      camera.evaluate(({ tracks }) => tracks.map((track) => track.readyState)),
+  };
+}
+
+test("the camera automatically captures a rotated board and releases the stream", async ({
+  page,
+}) => {
+  const { camera, scan, dialog, fen, trackStates } = await prepareCamera(page);
+  await scan.click();
+  await camera.evaluate(({ drawBoard }) => drawBoard(540, 448, -5));
+  await expect(dialog.getByText(/Board detected/)).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await expect(fen).toHaveValue(scannedFen);
+  expect(await trackStates()).toEqual(["ended"]);
+});
+
+test("closing the camera releases it and manual capture works for a smaller board after reopening", async ({
+  page,
+}) => {
+  const { camera, scan, dialog, capture, fen, trackStates } =
+    await prepareCamera(page);
+  expect(await trackStates()).toEqual([]);
+  await scan.click();
+  await camera.evaluate(({ drawBoard }) => drawBoard(540, 448, 3));
+  await expect(dialog.getByText(/Board detected/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Close camera" }).click();
+  expect(await trackStates()).toEqual(["ended"]);
+
+  await scan.click();
+  // Below the live detector's search range.
+  await camera.evaluate(({ drawBoard }) => drawBoard(720, 312, -3));
+  await capture.click();
+  await expect(dialog).toBeHidden();
+  await expect(fen).toHaveValue(scannedFen);
+  expect(await trackStates()).toEqual(["ended", "ended"]);
+});
+
+test("the camera silently retries an unplayable board and keeps manual capture available", async ({
+  page,
+}) => {
+  const { camera, scan, dialog, capture, fen } = await prepareCamera(page);
+  const initial = await fen.inputValue();
+  const firstRead = page.waitForRequest("**/chess-tiles-*.onnx");
+  await scan.click();
+  await camera.evaluate(({ frame, context }) => {
+    frame.width = frame.height = 512;
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 8; col++) {
+        context.fillStyle = (row + col) % 2 ? "#749554" : "#f1f0da";
+        context.fillRect(32 + col * 56, 32 + row * 56, 56, 56);
       }
     }
-    return { track: stream.getVideoTracks()[0], reframe };
-  }, image.toString("base64"));
-  const dialog = page.getByRole("dialog", { name: "Scan board" });
-  const capture = dialog.getByRole("button", { name: "Capture board" });
-  await page.getByRole("button", { name: "Scan board" }).click();
+  });
+  await firstRead;
+  await expect(capture).toBeEnabled();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await expect(fen).toHaveValue(initial);
+  await camera.evaluate(({ board, context }) =>
+    context.drawImage(board, 32, 32, 448, 448),
+  );
+  await expect(dialog).toBeHidden();
+  await expect(fen).toHaveValue(scannedFen);
+});
+
+test("the camera recovers from a clipped manual shot when the tilted board comes into view", async ({
+  page,
+}) => {
+  const { camera, scan, dialog, capture, fen, trackStates } =
+    await prepareCamera(page, true);
+  const initial = await fen.inputValue();
+  await scan.click();
+  await camera.evaluate(({ board, frame, context }) => {
+    frame.width = 540;
+    frame.height = 960;
+    // Both kings are visible but the leftmost file is missing.
+    context.drawImage(board, -56, 256, 448, 448);
+  });
   await capture.click();
   await expect(dialog.getByRole("alert")).toContainText(
     "Couldn’t read the board",
   );
   await expect(fen).toHaveValue(initial);
-  expect(await camera.evaluate(({ track }) => track.readyState)).toBe("live");
-  await camera.evaluate(
-    ({ reframe }) =>
-      new Promise<void>((resolve) => {
-        const video = document.querySelector(
-          "dialog[open] video",
-        ) as HTMLVideoElement;
-        video.requestVideoFrameCallback(() => resolve());
-        reframe();
-      }),
-  );
-  await capture.click();
+  expect(await trackStates()).toEqual(["live"]);
+
+  await camera.evaluate(({ board, frame, context }) => {
+    // Simulate a washed-out screen viewed from above. Its near edge
+    // appears wider and the ranks get progressively shorter.
+    context.fillStyle = "#272522";
+    context.fillRect(0, 0, frame.width, frame.height);
+    context.globalAlpha = 0.6;
+    const size = 408;
+    for (let y = -220; y < 220; y++) {
+      const scale = 1 - (0.14 * y) / size;
+      const sourceY = (0.5 + y / (size * scale)) * board.height;
+      const width = size * scale;
+      context.drawImage(
+        board,
+        0,
+        sourceY,
+        board.width,
+        board.height / size,
+        270 - width / 2,
+        480 + y,
+        width,
+        1,
+      );
+    }
+  });
   await expect(dialog).toBeHidden();
-  expect(await camera.evaluate(({ track }) => track.readyState)).toBe("ended");
-  await expect(fen).toHaveValue(
-    `${screenshotPosition.split(" ")[0]} w - - 0 1`,
-  );
+  await expect(fen).toHaveValue(scannedFen);
   await expect(
     page.locator(".board-grid [data-square]").first(),
   ).toHaveAttribute("data-square", "h1");

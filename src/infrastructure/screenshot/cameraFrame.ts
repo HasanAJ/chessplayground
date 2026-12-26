@@ -1,6 +1,7 @@
 import { boardness, rgbaToGray, type GrayImage } from "@scoriiu/fenshot";
 
-const PREVIEW_SIZE = 256;
+export const PREVIEW_SIZE = 256;
+const HOLD_MS = 500;
 const BOARD_SIZE = 384;
 const MAX_ROTATION = 10;
 const INITIAL_RADIUS = 4;
@@ -62,14 +63,14 @@ function gridScore(map: Float32Array, grid: Grid) {
   return score;
 }
 
-function initialGrid(map: Float32Array) {
-  // Search for a flat board covering half to all of the square preview.
+function initialGrid(map: Float32Array, minBoardWidth: number) {
+  const minStep = Math.ceil(minBoardWidth / 8);
   // No need to see the outer border, which may blend into the screen.
   let best = 0;
   let grid: Grid | null = null;
   for (let degrees = -MAX_ROTATION; degrees <= MAX_ROTATION; degrees += 2) {
     const angle = (degrees * Math.PI) / 180;
-    for (let step = PREVIEW_SIZE / 16; step <= PREVIEW_SIZE / 8; step++) {
+    for (let step = minStep; step <= PREVIEW_SIZE / 8; step++) {
       const colX = step * Math.cos(angle),
         colY = step * Math.sin(angle);
       const margin = 4 * step;
@@ -97,9 +98,14 @@ function initialGrid(map: Float32Array) {
   return grid;
 }
 
-function findGrid(preview: GrayImage) {
+function findGrid(
+  preview: GrayImage,
+  minBoardWidth: number,
+  anchor: Grid | null = null,
+) {
   const coarse = intersectionMap(preview, INITIAL_RADIUS);
-  let grid = initialGrid(coarse);
+  // Track a detected board locally instead of searching the whole frame again.
+  let grid = anchor ?? initialGrid(coarse, minBoardWidth);
   if (!grid) return null;
   // Refine the perspective and both axes independently, narrowing the
   // sampling radius as the predicted intersections approach the real ones.
@@ -145,13 +151,13 @@ function findGrid(preview: GrayImage) {
   return grid;
 }
 
-function rectify({ data, width }: GrayImage, grid: Grid) {
-  const board = new Float32Array(BOARD_SIZE * BOARD_SIZE);
+function rectify({ data, width }: GrayImage, grid: Grid, size: number) {
+  const board = new Float32Array(size * size);
   const scale = width / PREVIEW_SIZE;
-  for (let y = 0; y < BOARD_SIZE; y++) {
-    const row = ((y + 0.5) * 8) / BOARD_SIZE - 4;
-    for (let x = 0; x < BOARD_SIZE; x++) {
-      const col = ((x + 0.5) * 8) / BOARD_SIZE - 4;
+  for (let y = 0; y < size; y++) {
+    const row = ((y + 0.5) * 8) / size - 4;
+    for (let x = 0; x < size; x++) {
+      const col = ((x + 0.5) * 8) / size - 4;
       const point = project(grid, col, row);
       const sx = (point.x + 0.5) * scale - 0.5;
       const sy = (point.y + 0.5) * scale - 0.5;
@@ -162,12 +168,51 @@ function rectify({ data, width }: GrayImage, grid: Grid) {
       const dx = sx - ix,
         dy = sy - iy;
       const index = iy * width + ix;
-      board[y * BOARD_SIZE + x] =
+      board[y * size + x] =
         (data[index] * (1 - dx) + data[index + 1] * dx) * (1 - dy) +
         (data[index + width] * (1 - dx) + data[index + width + 1] * dx) * dy;
     }
   }
-  return { data: board, width: BOARD_SIZE, height: BOARD_SIZE };
+  const image = { data: board, width: size, height: size };
+  const bounds = { x0: 0, y0: 0, x1: size, y1: size };
+  return boardness(image, bounds) >= MIN_CHECKERBOARD_CORRELATION
+    ? image
+    : null;
+}
+
+function sameFraming(first: Grid, next: Grid) {
+  // Allow hand tremor but restart the hold for pans, zooms and rotations.
+  for (const row of [-4, 4]) {
+    for (const col of [-4, 4]) {
+      const a = project(first, col, row);
+      const b = project(next, col, row);
+      if (Math.hypot(a.x - b.x, a.y - b.y) > PREVIEW_SIZE * 0.02) return false;
+    }
+  }
+  return true;
+}
+
+export function createBoardDetector() {
+  let anchor: Grid | null = null;
+  let steadySince = 0;
+  let lastSample = 0;
+  return (pixels: Uint8ClampedArray, now: number) => {
+    // A suspended tab or stalled camera cannot count toward the hold.
+    if (now - lastSample > HOLD_MS) anchor = null;
+    lastSample = now;
+    const gray = rgbaToGray(pixels, PREVIEW_SIZE, PREVIEW_SIZE);
+    const grid = findGrid(gray, PREVIEW_SIZE * 0.5, anchor);
+    // Twelve pixels per square suffice to check the alternating backgrounds.
+    if (!grid || !rectify(gray, grid, 8 * 12)) {
+      anchor = null;
+      return "searching";
+    }
+    if (!anchor || !sameFraming(anchor, grid)) {
+      anchor = grid;
+      steadySince = now;
+    }
+    return now - steadySince >= HOLD_MS ? "steady" : "detected";
+  };
 }
 
 function normalizeContrast({ data, width, height }: GrayImage) {
@@ -206,12 +251,11 @@ export async function alignCameraFrame(frame: ImageBitmap) {
     return rgbaToGray(context.getImageData(0, 0, size, size).data, size, size);
   };
 
-  const grid = findGrid(gray(PREVIEW_SIZE));
+  // Full recognition can search for smaller boards than the live preview.
+  const grid = findGrid(gray(PREVIEW_SIZE), PREVIEW_SIZE * 0.4);
   if (!grid) return null;
-  const board = rectify(gray(Math.min(frame.width, 1024)), grid);
+  const board = rectify(gray(Math.min(frame.width, 1024)), grid, BOARD_SIZE);
   if (!board) return null;
-  const bounds = { x0: 0, y0: 0, x1: BOARD_SIZE, y1: BOARD_SIZE };
-  if (boardness(board, bounds) < MIN_CHECKERBOARD_CORRELATION) return null;
   const image = normalizeContrast(board);
   return image && createImageBitmap(image).catch(() => null);
 }

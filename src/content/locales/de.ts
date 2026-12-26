@@ -559,7 +559,8 @@ export default {
   "position.camera.close": "Kamera schließen",
   "position.camera.opening": "Kamera wird geöffnet …",
   "position.camera.frame":
-    "Richte die Kamera gerade auf den Bildschirm und bring das ganze Brett in den Rahmen.",
+    "Halte das ganze Brett im Rahmen und die Kamera für die automatische Aufnahme ruhig.",
+  "position.camera.detected": "Brett erkannt. Halte die Kamera kurz ruhig.",
   "position.camera.capture": "Brett aufnehmen",
   "position.camera.unavailable":
     "Die Kamera konnte nicht verwendet werden. Prüfe die Kameraberechtigungen im Browser.",

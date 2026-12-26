@@ -534,7 +534,9 @@ export default {
   "position.camera.close": "Cerrar cámara",
   "position.camera.opening": "Abriendo la cámara…",
   "position.camera.frame":
-    "Apunta la cámara de frente a la pantalla y encuadra todo el tablero.",
+    "Encuadra todo el tablero y mantén la cámara quieta para la captura automática.",
+  "position.camera.detected":
+    "Tablero detectado. No muevas la cámara un momento.",
   "position.camera.capture": "Capturar tablero",
   "position.camera.unavailable":
     "No se pudo usar la cámara. Comprueba los permisos de cámara del navegador.",

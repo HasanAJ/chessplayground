@@ -526,7 +526,8 @@ const en = {
   "position.camera.close": "Close camera",
   "position.camera.opening": "Opening camera…",
   "position.camera.frame":
-    "Point your camera straight at the screen and fit the whole board inside the frame.",
+    "Fit the whole board in the frame and hold still for automatic capture.",
+  "position.camera.detected": "Board detected. Hold still for a moment.",
   "position.camera.capture": "Capture board",
   "position.camera.unavailable":
     "Couldn’t use the camera. Check your browser’s camera permissions.",
